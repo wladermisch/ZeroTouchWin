@@ -127,7 +127,7 @@ function New-ZtStick {
         }
         Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds
         Write-VolumeCache -DriveLetter $to[0] -ErrorAction Stop
-        Write-Zt "Stick ist fertig ($to). Bitte über „Hardware sicher entfernen“ auswerfen. Dann den PC im UEFI-Modus davon starten." -Level ok -Percent 100
+        Write-Zt "Stick ist fertig ($to). Bitte zuerst sicher auswerfen. Dann den PC im UEFI-Modus davon starten." -Level ok -Percent 100
     }
     finally {
         if ($mounted) { $null = Dismount-DiskImage -ImagePath $Source -ErrorAction SilentlyContinue }

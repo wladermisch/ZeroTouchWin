@@ -76,6 +76,9 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
         Assert ($errors.Count -eq 0) "$($f.Name): $($errors -join '; ')"
         $modern = @($tokens | Where-Object { [string]$_.Kind -in 'QuestionQuestion', 'QuestionQuestionEquals', 'QuestionMark', 'AndAnd', 'OrOr', 'QuestionDot' })
         Assert ($modern.Count -eq 0) "$($f.Name): Syntax, die PowerShell 5.1 nicht kennt"
+        # PowerShell behandelt typografische Anführungszeichen wie ", sie beenden also einen "..."-Text.
+        $cut = @($tokens | Where-Object { [string]$_.Kind -eq 'StringExpandable' -and $_.Text -match '^[\u201C-\u201E]|[\u201C-\u201E]$' })
+        Assert ($cut.Count -eq 0) "$($f.Name): typografisches Anführungszeichen beendet Text: $($cut.Text)"
         $b = [IO.File]::ReadAllBytes($f.FullName)
         Assert ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) "$($f.Name): BOM fehlt"
     }
