@@ -45,6 +45,9 @@ function Invoke-ZtRun {
     if ($unknown.Count -gt 0) { throw "Unbekannte Aktionen: $($unknown -join ', ')" }
 
     $script:ZtAppx = $null
+    # Zweiter Lauf im selben Prozess (erst Einstellungen, dann Programme): eigene Nummer, sonst
+    # würde er Bericht und Sicherung des ersten überschreiben.
+    if (Test-Path -LiteralPath (Get-ZtReportPath)) { $script:ZtRunId = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss-fff' }
     Start-ZtBackup
     $results = New-Object System.Collections.ArrayList
 
@@ -167,6 +170,8 @@ function Invoke-ZtUndo {
 
 # --- Bericht --------------------------------------------------------------
 
+function Get-ZtReportPath { return Join-Path $script:ZtDataDir "bericht_$($script:ZtRunId).html" }
+
 function Write-ZtReport {
     param($Results)
     $labels = @{ ok = 'Erledigt'; unchanged = 'War schon so'; failed = 'Fehlgeschlagen'; preview = 'Vorschau' }
@@ -184,7 +189,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;bord
 $($rows -join "`n")
 </table></html>
 "@
-    $path = Join-Path $script:ZtDataDir "bericht_$($script:ZtRunId).html"
+    $path = Get-ZtReportPath
     [IO.File]::WriteAllText($path, $html, (New-Object Text.UTF8Encoding $false))
     return $path
 }

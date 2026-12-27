@@ -241,6 +241,13 @@ Test-That 'Der Hintergrundlauf der Oberfläche liefert Ereignisse und Ergebnis' 
     Assert ($script:ZtUi.RestartButton.Visibility -eq 'Collapsed') 'Nach einer Vorschau ist kein Neustart nötig'
 }
 
+Test-That 'Zwei Läufe hintereinander behalten beide Berichte' {
+    Use-Actions @([pscustomobject]@{ id = 'leer'; category = 'x'; title = 'Leer'; description = ''; steps = @() })
+    $first = Invoke-ZtRun -ActionIds 'leer' -NoRestorePoint
+    $second = Invoke-ZtRun -ActionIds 'leer' -NoRestorePoint
+    Assert ($first.Report -ne $second.Report -and (Test-Path $first.Report) -and (Test-Path $second.Report)) 'Bericht überschrieben'
+}
+
 Write-Host 'Installationsmedium'
 $setup = [pscustomobject]@{ User = 'Max Müller'; Computer = 'PC-Max'; Edition = 'pro'; Region = 'de-DE' }
 $media = Join-Path $data 'medium'
