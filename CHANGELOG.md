@@ -1,29 +1,40 @@
-# Änderungen
+# Changelog
+
+## 0.5.0
+
+- English is now the default language. ZeroTouchWin follows the language of Windows, and it can be changed at the bottom left
+- Translations are single files in `lang/` and can be contributed by pull request
+- Tooltips explain every option
+- Search box above the list of settings and programs
+- More than 90 programs instead of 12, including WinRAR and Flow Launcher preset with Everything
+- Profiles reorganized: Minimal only contains what Windows Settings offers too, Recommended now includes dark theme, Game Mode,
+  Spotlight, Store suggestions, Sticky Keys shortcut, location, services and temporary files. Thorough adds OneDrive, hibernation,
+  hidden files and vendor software from the BIOS
 
 ## 0.4.0
 
-- Dunkles Design für alle Fenster, von Anfang an aktiv und auf hell umschaltbar
-- Das Willkommensfenster zeigt das gewählte Design sofort
+- Dark theme for all windows, active from the start and switchable to light
+- The welcome window shows the selected theme right away
 
 ## 0.3.0
 
-- Startfähigen USB-Stick direkt aus der Windows-ISO erstellen, ohne Rufus oder Media Creation Tool
+- Create a bootable USB drive directly from the Windows ISO, without Rufus or the Media Creation Tool
 
 ## 0.2.0
 
-- Prüfsumme der ISO wird mit den Werten von Microsoft verglichen, mit Warnung bei Abweichung
-- Windows-ISO lässt sich im Programm über die offizielle Seite von Microsoft herunterladen
-- Einstellungen speichern und laden
-- Neues Profil „Gründlich“
-- Neue Aktionen: OneDrive entfernen, Standort, Store-Vorschläge, Begleit-Apps, Windows-Blickpunkt, versteckte Dateien,
-  Spielmodus, lange Pfade, Ruhezustand, Dienste, temporäre Dateien
+- The checksum of the ISO is compared with Microsoft's values, with a warning if it differs
+- The Windows ISO can be downloaded inside the program from Microsoft's official page
+- Save and load settings
+- New profile “Thorough”
+- New actions: remove OneDrive, location, Store suggestions, companion apps, Windows Spotlight, hidden files,
+  Game Mode, long paths, hibernation, services, temporary files
 
 ## 0.1.0
 
-Erste Version.
+First version.
 
-- Windows 11 aufräumen: vorinstallierte Apps entfernen, Datenschutz und Oberfläche einstellen, Programme über winget installieren
-- Vorschau, Wiederherstellungspunkt, Protokoll, Bericht und Zurücksetzen der Einstellungen
-- Assistent, der einen Installationsstick ergänzt oder eine neue ISO erstellt
-- Automatische Installation: Das Setup fragt nur nach der Partition, bei Bedarf auch nach Schlüssel oder Edition
-- Willkommensfenster am neuen PC für Name, Design, Startknopf und Programme
+- Clean up Windows 11: remove preinstalled apps, adjust privacy and interface, install programs with winget
+- Preview, restore point, log, report and undo for settings
+- Wizard that adds to an installation drive or creates a new ISO
+- Automatic installation: Setup only asks for the partition, and for a key or edition if needed
+- Welcome window on the new PC for name, theme, Start button and programs

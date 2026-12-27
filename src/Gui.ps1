@@ -6,6 +6,8 @@ function Import-ZtWindow {
     $text = Get-Content -LiteralPath (Join-Path $script:ZtRoot "ui/$Name.xaml") -Raw -Encoding UTF8
     $styles = Get-Content -LiteralPath (Join-Path $script:ZtRoot 'ui/Styles.xml') -Raw -Encoding UTF8
     [xml]$xaml = $text.Replace('<!--STYLES-->', $styles)
+    # "@schlüssel" im XAML steht für einen Text aus lang/. {} verhindert, dass WPF geschweifte Klammern auswertet.
+    foreach ($attribute in $xaml.SelectNodes('//@*[starts-with(., "@")]')) { $attribute.Value = '{}' + (Get-ZtText $attribute.Value.Substring(1)) }
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
     $ui = @{ Window = $window; Checks = @{} }
     Set-ZtTheme $window (Get-ZtTheme)
@@ -14,8 +16,17 @@ function Import-ZtWindow {
     foreach ($node in $xaml.SelectNodes('//*[@Name]')) {
         $name = $node.GetAttribute('Name')
         $ui[$name] = $window.FindName($name)
+        if ($node.HasAttribute('ToolTip')) { Set-ZtTip $ui[$name] }
     }
     return $ui
+}
+
+# Lange genug zum Lesen und auch dann sichtbar, wenn etwas gerade nicht wählbar ist.
+function Set-ZtTip {
+    param($Element, [string]$Text)
+    if ($Text) { $Element.ToolTip = $Text }
+    [Windows.Controls.ToolTipService]::SetShowDuration($Element, 60000)
+    [Windows.Controls.ToolTipService]::SetShowOnDisabled($Element, $true)
 }
 
 function New-ZtText {
@@ -46,6 +57,10 @@ function Add-ZtActionList {
             $check = New-Object Windows.Controls.CheckBox
             $check.Content = $content
             $check.Margin = '0,4,12,6'
+            $tip = if ($Compact) { $action.description } else { $action.tip }
+            if ($tip) { Set-ZtTip $check $tip }
+            # Danach sucht das Suchfeld.
+            $check.Tag = "$($action.title) $($action.description) $category $($action.steps.id)"
             if ($OnClick) { $check.Add_Click($OnClick) }
             $checks[$action.id] = $check
             $null = $Panel.Children.Add($check)
@@ -54,9 +69,46 @@ function Add-ZtActionList {
     return $checks
 }
 
+# Zeigt nur Einträge, in denen jedes Suchwort vorkommt. Überschriften ohne Treffer verschwinden mit.
+function Set-ZtListFilter {
+    param($Panel, [string]$Text)
+    $words = @($Text -split '\s+' | Where-Object { $_ })
+    $header = $null
+    $any = $false
+    foreach ($child in $Panel.Children) {
+        if ($child -isnot [Windows.Controls.CheckBox]) {
+            $header = $child
+            $header.Visibility = 'Collapsed'
+            continue
+        }
+        $show = @($words | Where-Object { ([string]$child.Tag).IndexOf($_, [StringComparison]::CurrentCultureIgnoreCase) -lt 0 }).Count -eq 0
+        $child.Visibility = if ($show) { 'Visible' } else { 'Collapsed' }
+        if ($show) { $any = $true; if ($header) { $header.Visibility = 'Visible' } }
+    }
+    return $any
+}
+
+# Das Suchfeld merkt sich in Tag, welche Liste es filtert.
+function Initialize-ZtSearch {
+    param($Box, $Panel)
+    $Box.Tag = $Panel
+    $Box.Add_TextChanged({
+        param($sender)
+        $hint = $sender.Parent.FindName('NoMatchText')
+        $found = Set-ZtListFilter -Panel $sender.Tag -Text $sender.Text
+        $hint.Visibility = if ($found) { 'Collapsed' } else { 'Visible' }
+    })
+    # Enter soll beim Suchen nicht den Hauptknopf auslösen, Esc leert das Feld.
+    $Box.Add_PreviewKeyDown({
+        param($sender, $eventArgs)
+        if ($eventArgs.Key -eq 'Return') { $eventArgs.Handled = $true }
+        if ($eventArgs.Key -eq 'Escape' -and $sender.Text) { $sender.Text = ''; $eventArgs.Handled = $true }
+    })
+}
+
 function Update-ZtCount {
     $count = (Get-ZtSelection).Count
-    $script:ZtUi.StartButton.Content = if ($count -eq 1) { '1 Aktion starten' } else { "$count Aktionen starten" }
+    $script:ZtUi.StartButton.Content = if ($count -eq 1) { (Get-ZtText 'main.startOne') } else { (Get-ZtText 'main.startMany' $count) }
     $script:ZtUi.StartButton.IsEnabled = $count -gt 0
 }
 
@@ -86,7 +138,7 @@ function Select-ZtPreset {
 function Set-ZtBusy {
     param([bool]$Busy)
     $ui = $script:ZtUi
-    foreach ($name in 'SidePanel', 'ActionList') { $ui[$name].IsEnabled = -not $Busy }
+    foreach ($name in 'SidePanel', 'ActionList', 'LanguageBox') { $ui[$name].IsEnabled = -not $Busy }
     $ui.StartButton.Visibility = if ($Busy) { 'Collapsed' } else { 'Visible' }
     $ui.CancelButton.Visibility = if ($Busy) { 'Visible' } else { 'Collapsed' }
     $ui.UndoButton.IsEnabled = (-not $Busy) -and [bool](Get-ZtLastBackup)
@@ -100,14 +152,14 @@ function Start-ZtWorker {
     $ui.ReportButton.Visibility = 'Collapsed'
     $ui.RestartButton.Visibility = 'Collapsed'
     $ui.CancelButton.IsEnabled = $Mode -in 'run', 'iso', 'stick'
-    $ui.CancelButton.Content = 'Abbrechen'
+    $ui.CancelButton.Content = (Get-ZtText 'common.cancel')
     Set-ZtBusy $true
 
     $script:ZtJob = [hashtable]::Synchronized(@{
         Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
         Cancel = $false; Done = $false; Result = $null; Error = $null
         Mode = $Mode; Ids = $Ids; DryRun = $DryRun; NoRestorePoint = $NoRestorePoint; Media = $Media
-        Root = $script:ZtRoot; DataDir = $script:ZtDataDir
+        Root = $script:ZtRoot; DataDir = $script:ZtDataDir; Language = $script:ZtLanguage
     })
     $script:ZtRunspace = [runspacefactory]::CreateRunspace()
     $script:ZtRunspace.Open()
@@ -117,8 +169,8 @@ function Start-ZtWorker {
     $null = $script:ZtPs.AddScript({
         $ErrorActionPreference = 'Stop'
         try {
-            foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
-            Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job
+            foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
+            Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job -Language $job.Language
             $job.Result = switch ($job.Mode) {
                 'undo' { Invoke-ZtUndo }
                 'run' { Invoke-ZtRun -ActionIds $job.Ids -DryRun:$job.DryRun -NoRestorePoint:$job.NoRestorePoint }
@@ -167,14 +219,22 @@ function Initialize-ZtWindow {
     $script:ZtUi = Import-ZtWindow 'MainWindow'
     $ui = $script:ZtUi
     $ui.Window.Title = "ZeroTouchWin $($script:ZtVersion)"
-    $ui.Checks = Add-ZtActionList -Panel $ui.ActionList -Actions (Get-ZtActions) -OnClick { $script:ZtUi.PresetHint.Text = 'Eigene Auswahl'; Update-ZtCount }
+    $ui.Checks = Add-ZtActionList -Panel $ui.ActionList -Actions (Get-ZtActions) -OnClick { $script:ZtUi.PresetHint.Text = (Get-ZtText 'preset.custom'); Update-ZtCount }
 
     $script:ZtTimer = New-Object Windows.Threading.DispatcherTimer
     $script:ZtTimer.Interval = [TimeSpan]::FromMilliseconds(150)
     $script:ZtTimer.Add_Tick({ Receive-ZtEvents })
 
-    $ui.ThemeButton.Content = if ($ui.Window.Tag -eq 'dark') { 'Helles Design' } else { 'Dunkles Design' }
+    $ui.ThemeButton.Content = if ($ui.Window.Tag -eq 'dark') { (Get-ZtText 'main.light') } else { (Get-ZtText 'main.dark') }
     $ui.ThemeButton.Add_Click({ Switch-ZtTheme })
+    Initialize-ZtSearch -Box $ui.SearchBox -Panel $ui.ActionList
+    $languages = @(Get-ZtLanguages)
+    $windows = Find-ZtLanguage
+    Add-ZtComboItem -Box $ui.LanguageBox -Text (Get-ZtText 'main.languageAuto' ($languages | Where-Object { $_.Code -eq $windows }).Name) -Tag ''
+    foreach ($language in $languages) { Add-ZtComboItem -Box $ui.LanguageBox -Text $language.Name -Tag $language.Code }
+    $saved = Get-ZtSavedLanguage
+    $ui.LanguageBox.SelectedIndex = 1 + [array]::IndexOf(@($languages | ForEach-Object { $_.Code }), $saved)
+    $ui.LanguageBox.Add_SelectionChanged({ Switch-ZtLanguage $script:ZtUi.LanguageBox.SelectedItem.Tag })
     $ui.MinimalButton.Add_Click({ Select-ZtPreset 'minimal' })
     $ui.RecommendedButton.Add_Click({ Select-ZtPreset 'empfohlen' })
     $ui.ThoroughButton.Add_Click({ Select-ZtPreset 'gruendlich' })
@@ -183,20 +243,20 @@ function Initialize-ZtWindow {
         $settings = Open-ZtSettingsDialog $script:ZtUi.Window
         if (-not $settings) { return }
         foreach ($key in $script:ZtUi.Checks.Keys) { $script:ZtUi.Checks[$key].IsChecked = ($settings.Actions -contains $key) }
-        $script:ZtUi.PresetHint.Text = 'Auswahl aus der geladenen Datei'
+        $script:ZtUi.PresetHint.Text = (Get-ZtText 'preset.file')
         Update-ZtCount
     })
     $ui.ClearButton.Add_Click({
         foreach ($check in $script:ZtUi.Checks.Values) { $check.IsChecked = $false }
-        $script:ZtUi.PresetHint.Text = 'Eigene Auswahl'
+        $script:ZtUi.PresetHint.Text = (Get-ZtText 'preset.custom')
         Update-ZtCount
     })
     $ui.StartButton.Add_Click({
         $ids = Get-ZtSelection
         $dry = [bool]$script:ZtUi.DryRunCheck.IsChecked
         if (-not $dry) {
-            $text = "$($ids.Count) Aktionen jetzt ausführen?`n`nEinstellungen lassen sich später zurücksetzen. Entfernte Apps gibt es bei Bedarf wieder im Microsoft Store."
-            if (-not (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes 'Ausführen')) { return }
+            $text = (Get-ZtText 'main.runAsk' $ids.Count)
+            if (-not (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes (Get-ZtText 'main.runYes'))) { return }
         }
         Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked)
     })
@@ -207,21 +267,21 @@ function Initialize-ZtWindow {
     $ui.CancelButton.Add_Click({
         $script:ZtJob.Cancel = $true
         $script:ZtUi.CancelButton.IsEnabled = $false
-        $script:ZtUi.CancelButton.Content = 'Wird gleich beendet ...'
+        $script:ZtUi.CancelButton.Content = (Get-ZtText 'main.stopping')
     })
     $ui.UndoButton.Add_Click({
-        $text = "Alle Einstellungen des letzten Laufs zurücksetzen?`n`nEntfernte Apps und installierte Programme sind davon nicht betroffen."
-        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes 'Zurücksetzen') { Start-ZtWorker -Mode undo }
+        $text = (Get-ZtText 'main.undoAsk')
+        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes (Get-ZtText 'main.undoYes')) { Start-ZtWorker -Mode undo }
     })
     $ui.ReportButton.Add_Click({ Start-Process -FilePath $script:ZtJob.Result.Report })
     $ui.RestartButton.Add_Click({
-        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text 'Windows jetzt neu starten? Bitte vorher alles speichern.' -Yes 'Neu starten' -Danger) { Restart-Computer }
+        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text (Get-ZtText 'main.restartAsk') -Yes (Get-ZtText 'main.restart') -Danger) { Restart-Computer }
     })
     $ui.Window.Add_Closing({
         param($sender, $eventArgs)
         if ($script:ZtJob -and -not $script:ZtJob.Done) {
             $eventArgs.Cancel = $true
-            $null = Show-ZtMessage -Owner $script:ZtUi.Window -Text 'ZeroTouchWin arbeitet noch. Bitte warten oder zuerst abbrechen.'
+            $null = Show-ZtMessage -Owner $script:ZtUi.Window -Text (Get-ZtText 'main.busy')
         }
     })
 
@@ -234,10 +294,36 @@ function Switch-ZtTheme {
     $theme = if ($ui.Window.Tag -eq 'dark') { 'light' } else { 'dark' }
     Set-ZtTheme $ui.Window $theme
     Save-ZtTheme $theme
-    $ui.ThemeButton.Content = if ($theme -eq 'dark') { 'Helles Design' } else { 'Dunkles Design' }
+    $ui.ThemeButton.Content = if ($theme -eq 'dark') { (Get-ZtText 'main.light') } else { (Get-ZtText 'main.dark') }
+}
+
+# Baut das Fenster in der neuen Sprache auf und behält die Auswahl.
+function Switch-ZtLanguage {
+    param([string]$Code)
+    Save-ZtLanguage $Code
+    Set-ZtLanguage
+    $old = $script:ZtUi
+    $script:ZtReopen = @{ Ids = @(Get-ZtSelection); Restore = $old.RestoreCheck.IsChecked; DryRun = $old.DryRunCheck.IsChecked }
+    $old.Window.Close()
+}
+
+function Restore-ZtSelection {
+    param($State)
+    $ui = $script:ZtUi
+    foreach ($key in $ui.Checks.Keys) { $ui.Checks[$key].IsChecked = ($State.Ids -contains $key) }
+    $ui.RestoreCheck.IsChecked = $State.Restore
+    $ui.DryRunCheck.IsChecked = $State.DryRun
+    $ui.PresetHint.Text = Get-ZtText 'preset.custom'
+    Update-ZtCount
 }
 
 function Show-ZtWindow {
-    Initialize-ZtWindow
-    $null = $script:ZtUi.Window.ShowDialog()
+    $script:ZtReopen = $null
+    do {
+        $state = $script:ZtReopen
+        $script:ZtReopen = $null
+        Initialize-ZtWindow
+        if ($state) { Restore-ZtSelection $state }
+        $null = $script:ZtUi.Window.ShowDialog()
+    } while ($script:ZtReopen)
 }

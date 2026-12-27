@@ -1,114 +1,124 @@
 # ZeroTouchWin
 
-Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
-anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
+**English** | [Deutsch](README.de.md)
 
-> **Früher Stand (0.4):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
-> getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
+Windows 11, set up cleanly: remove promotional apps, adjust privacy, customize the interface, install programs.
+On an existing PC, or automatically right after installing Windows.
 
-## Starten
+> **Early version (0.5):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
+> (German, x64). Please try it in a virtual machine first and back up important data.
 
-1. ZIP-Datei der [neuesten Version](https://github.com/wladermisch/ZeroTouchWin/releases/latest) laden und vollständig entpacken.
-2. `Start.bat` doppelklicken und die Administratorabfrage bestätigen.
-   Die Dateien sind nicht signiert, Windows kann deshalb vor dem Start warnen.
-3. Diesen PC aufräumen oder über „Stick oder ISO erstellen“ den Assistenten öffnen.
+## Getting started
 
-## Automatische Installation
+1. Download the ZIP file of the [latest version](https://github.com/wladermisch/ZeroTouchWin/releases/latest) and extract all of it.
+2. Double-click `Start.bat` and confirm the administrator prompt.
+   The files are not signed, so Windows may warn you before they start.
+3. Clean up this PC, or open the wizard with “Create USB drive or ISO”.
 
-Der Assistent führt in sechs Schritten durch Medium, Windows, Benutzerkonto, Einstellungen und Programme.
-Vom eigenen PC wird dabei nichts übernommen. Die Auswahl wird für den nächsten Stick gemerkt.
+## Automatic installation
 
-**Stick aus ISO (empfohlen):** Original-ISO wählen oder im Programm bei Microsoft herunterladen, Stick wählen, fertig.
-Zusätzliche Programme wie Rufus sind nicht nötig. Der Stick wird komplett gelöscht, vorher kommt eine Rückfrage.
+The wizard has six steps: medium, Windows, user account, settings, programs and summary.
+Nothing is copied from your own PC. Your selection is remembered for the next drive.
 
-- Nötig sind mindestens 8 GB, für aktuelle ISOs besser 16 GB. Von größeren Sticks werden 32 GB genutzt.
-- Externe Festplatten und SSDs erscheinen absichtlich nicht in der Liste.
-- Der Stick startet an PCs mit UEFI, auch mit Secure Boot. Für alte PCs im BIOS-Modus ist er nicht gedacht.
+**USB drive from an ISO (recommended):** Choose an original ISO or download one from Microsoft inside the program, choose the drive, done.
+You do not need extra tools such as Rufus. The drive is completely erased, and you are asked to confirm first.
 
-**Vorhandener Stick:** Ein Stick aus dem Media Creation Tool lässt sich ergänzen, ohne ihn zu formatieren, und im
-Assistenten wieder zurückverwandeln.
+- At least 8 GB are needed, 16 GB is better for current ISOs. On larger drives, 32 GB are used.
+- External hard drives and SSDs are deliberately not listed.
+- The drive boots on PCs with UEFI, including Secure Boot. It is not meant for old PCs in BIOS mode.
 
-**ISO:** Eine Original-ISO von Microsoft wählen oder über „Bei Microsoft herunterladen“ direkt im Programm laden.
-ZeroTouchWin erstellt daraus eine neue Datei.
-Das dafür nötige Werkzeug `oscdimg` lädt es direkt von Microsoft und prüft die Prüfsumme.
-Bitte keine fertigen Windows-ISOs weitergeben, das erlaubt die Lizenz von Microsoft nicht.
+**Existing drive:** ZeroTouchWin can be added to a drive made with the Media Creation Tool without formatting it, and removed again in the wizard.
 
-Ablauf am neuen PC:
+**ISO:** Choose an original ISO from Microsoft or download it inside the program. ZeroTouchWin creates a new file from it.
+The required tool `oscdimg` is downloaded directly from Microsoft and its checksum is verified.
+Please do not share finished Windows ISOs, Microsoft's licence does not allow it.
 
-1. Vom Stick oder der ISO starten und **Partition wählen**. Mehr fragt das Setup nicht, außer nach
-   Schlüssel oder Edition, wenn „Automatisch“ gewählt ist und der PC keine Lizenz gespeichert hat.
-2. Ein kurzes Willkommensfenster fragt nach Name, Design, Startknopf und Programmen. Danach startet der PC neu.
-   Mit einem festen Namen aus dem Assistenten entfällt dieser Schritt.
-3. Die gewählte Einrichtung läuft. Fenster nicht schließen, Stick bis dahin stecken lassen.
-4. Der PC startet neu, danach legt der Nutzer sein Passwort fest.
-5. Ein kurzer Nachlauf entfernt nachgeladene Apps und installiert Programme, für die vorher das Internet fehlte.
+On the new PC:
 
-Für das Willkommensfenster gibt es kurz ein Hilfskonto namens „Einrichtung“. Es wird danach samt Profil gelöscht.
-Das neue Konto ist Administrator.
+1. Boot from the drive or ISO and **choose the partition**. Setup asks nothing else, except for a key or edition
+   if “Automatic” is selected and the PC has no stored licence.
+2. A short welcome window asks for the name, theme, Start button and programs. Then the PC restarts.
+   With a fixed name set in the wizard, this step is skipped.
+3. The selected setup runs. Do not close the window, and leave the drive plugged in until then.
+4. The PC restarts, then the user sets a password.
+5. A short follow-up removes apps that Windows added later and installs programs that were missing internet before.
 
-> **Achtung:** Beim Wählen der Partition können Daten gelöscht werden. ZeroTouchWin wählt nie selbst eine Festplatte aus.
+For the welcome window there is briefly a temporary account called “ZtSetup”. It is deleted afterwards together with its profile.
+The new account is an administrator.
 
-### Prüfung der ISO
+> **Caution:** Choosing the partition can erase data. ZeroTouchWin never selects a disk on its own.
 
-Nach der Auswahl vergleicht ZeroTouchWin die Prüfsumme (SHA256) mit den Werten, die Microsoft auf seiner
-Downloadseite veröffentlicht. Passt sie nicht, erscheint eine Warnung, du kannst aber weitermachen.
+### Checking the ISO
 
-- Enthalten sind die x64-ISOs von 25H2 und 26H2 in allen 38 Sprachen. Beim Öffnen der Downloadseite im Programm
-  kommen die dort gezeigten Werte neuerer Ausgaben dazu.
-- Für ISOs und Sticks aus dem Media Creation Tool veröffentlicht Microsoft keine Prüfsumme. Solche ISOs lösen die Warnung
-  aus, obwohl sie in Ordnung sein können.
+After you choose an ISO, ZeroTouchWin compares its checksum (SHA256) with the values Microsoft publishes on its download page.
+If it does not match, a warning appears, but you can continue.
 
-## Diesen PC aufräumen
+- The x64 ISOs of 25H2 and 26H2 in all 38 languages are included. Opening the download page inside the program
+  adds the values of newer releases shown there.
+- Microsoft publishes no checksum for ISOs and drives made with the Media Creation Tool. Such ISOs trigger the warning
+  even though they may be fine.
 
-Profil wählen, Auswahl prüfen, starten. „Nur Vorschau“ zeigt alles, ohne etwas zu ändern.
+## Cleaning up this PC
 
-Über „Speichern“ und „Laden“ lässt sich die Auswahl als Datei sichern und weitergeben, auch im Assistenten.
-Benutzer- und PC-Name stehen nicht darin.
+Choose a profile, check the selection, start. “Preview only” shows everything without changing anything.
+Hover over any option for an explanation. The search box above the list filters settings and programs.
 
-Das Programm startet im dunklen Design. Unten links lässt es sich auf hell umschalten, die Wahl wird gemerkt.
+| Profile | Contents |
+|---|---|
+| Minimal | Only things you could also adjust by hand in Windows Settings |
+| Recommended | Also turns off Bing and Store suggestions, reduces background services, removes more unneeded apps |
+| Thorough | Also removes OneDrive, turns off hibernation, shows hidden files, blocks vendor software from the BIOS |
 
-Ohne Fenster:
+There are also more than 90 programs to choose from, installed with winget. Flow Launcher comes preset with Everything as its file search.
+
+“Save” and “Load” store the selection in a file you can share, also in the wizard. User and PC names are not included.
+
+The program starts in dark mode and in the language of Windows, or in English if there is no translation. Both can be changed
+at the bottom left, and the choice is remembered.
+
+Without a window:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\ZeroTouchWin.ps1 -Preset empfohlen -DryRun
+powershell -ExecutionPolicy Bypass -File .\ZeroTouchWin.ps1 -Preset recommended -DryRun
 ```
 
-| Option | Wirkung |
+| Option | Effect |
 |---|---|
-| `-Preset minimal`, `empfohlen` oder `gruendlich` | Profil ohne Fenster ausführen |
-| `-DryRun` | Nur Vorschau |
-| `-Undo` | Einstellungen des letzten Laufs zurücksetzen |
-| `-NoRestorePoint` | Keinen Wiederherstellungspunkt anlegen |
+| `-Preset minimal`, `recommended` or `thorough` | Run a profile without a window |
+| `-DryRun` | Preview only |
+| `-Undo` | Undo the settings of the last run |
+| `-NoRestorePoint` | Do not create a restore point |
 
-Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgeschlagen.
+Exit codes: `0` success, `1` aborted, `2` some actions failed.
 
-## Sicherheit
+## Safety
 
-- Vor dem Lauf auf einem bestehenden PC entsteht ein Wiederherstellungspunkt. Klappt das nicht, wird nichts verändert.
-- Jeder alte Wert wird vor der Änderung gespeichert und lässt sich zurücksetzen.
-- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget), `oscdimg`
-  und für das Downloadfenster der Browserbaustein WebView2, beide von Microsoft und mit geprüfter Prüfsumme.
-- Auf dem Stick und in der ISO steht kein Passwort.
-- Das Windows-Abbild von Microsoft bleibt unverändert, die Hardwareprüfung (TPM, Secure Boot) ebenfalls.
-- Defender, Windows Update, Edge, WebView2 und der Store bleiben erhalten. Es gibt keinen Registry-Cleaner.
+- On an existing PC, a restore point is created first. If that fails, nothing is changed.
+- Every old value is saved before it is changed and can be restored.
+- No third-party scripts are downloaded. Only the selected programs (winget), `oscdimg` and, for the download window, the
+  browser component WebView2 come from the internet, the latter two from Microsoft and with a verified checksum.
+- There is no password on the drive or in the ISO.
+- Microsoft's Windows image stays unchanged, and so does the hardware check (TPM, Secure Boot).
+- Defender, Windows Update, Edge, WebView2 and the Store stay. There is no registry cleaner.
 
-Protokoll, Bericht und Sicherung liegen in `%LOCALAPPDATA%\ZeroTouchWin`.
+Log, report and backup are stored in `%LOCALAPPDATA%\ZeroTouchWin`.
 
-## Grenzen
+## Limits
 
-- Nur Windows 11. Das angemeldete Konto muss Administrator sein.
-- Einstellungen der Oberfläche gelten nur für das angemeldete Konto, Apps werden für alle Konten entfernt.
-- Entfernte Apps kommen beim Zurücksetzen nicht automatisch wieder, sondern über den Microsoft Store.
-- Gelöschte temporäre Dateien und OneDrive kommen beim Zurücksetzen nicht wieder.
-- Große Windows-Updates können Apps oder Einstellungen zurückbringen.
+- Windows 11 only. The signed-in account must be an administrator.
+- Interface settings only apply to the signed-in account, apps are removed for all accounts.
+- Undo does not bring back removed apps, they are available in the Microsoft Store.
+- Undo does not bring back deleted temporary files or OneDrive.
+- Major Windows updates may bring back apps or settings.
 
-## Anpassen
+## Customizing
 
-- `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`)
-- `config/presets.json`: Profile
+- `config/actions.json`: all actions and their steps (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`)
+- `config/presets.json`: profiles
+- `lang/`: all texts, one file per language. Translations are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Tests: `powershell -ExecutionPolicy Bypass -File tests\Run-Tests.ps1`
 
-## Lizenz
+## Licence
 
-MIT. Übernommene Teile stammen aus Win11Debloat, WinUtil und UnattendGenerator, siehe [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+MIT. Some parts come from Win11Debloat, WinUtil and UnattendGenerator, see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

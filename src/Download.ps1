@@ -15,10 +15,10 @@ function Import-ZtWebView {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $ProgressPreference = 'SilentlyContinue'
         try { Invoke-WebRequest -Uri $script:ZtWebViewUrl -OutFile $package -UseBasicParsing -ErrorAction Stop }
-        catch { throw "Das Browserfenster ließ sich nicht laden. Besteht eine Internetverbindung? $($_.Exception.Message)" }
+        catch { throw (Get-ZtText 'download.noComponent' $_.Exception.Message) }
         if ((Get-FileHash -LiteralPath $package).Hash -ne $script:ZtWebViewHash) {
             Remove-Item -LiteralPath $package -Force
-            throw 'Die Prüfsumme des Browserbausteins stimmt nicht. Die Datei wurde gelöscht.'
+            throw (Get-ZtText 'download.badComponent')
         }
     }
     # Immer frisch aus dem geprüften Paket, damit keine ausgetauschte Datei geladen wird.
@@ -76,7 +76,7 @@ function Initialize-ZtDownload {
     $dl.WebHost.Child = $web
     $web.Add_CoreWebView2InitializationCompleted({
         param($sender, $e)
-        if (-not $e.IsSuccess) { Set-ZtDownloadError "Das Browserfenster startet nicht: $($e.InitializationException.Message)"; return }
+        if (-not $e.IsSuccess) { Set-ZtDownloadError (Get-ZtText 'download.noStart' $e.InitializationException.Message); return }
         $core = $script:ZtDlWeb.CoreWebView2
         # Wirkt nur, soweit die Seite selbst ein dunkles Design anbietet.
         $core.Profile.PreferredColorScheme = if ($script:ZtDl.Window.Tag -eq 'dark') { 'Dark' } else { 'Light' }
@@ -95,7 +95,7 @@ function Initialize-ZtDownload {
     })
     $web.Add_NavigationCompleted({
         param($sender, $e)
-        if (-not $e.IsSuccess) { Set-ZtDownloadError "Die Seite von Microsoft lässt sich nicht öffnen ($($e.WebErrorStatus))."; return }
+        if (-not $e.IsSuccess) { Set-ZtDownloadError (Get-ZtText 'download.noPage' $e.WebErrorStatus); return }
         if (Test-ZtMicrosoftUrl ([string]$script:ZtDlWeb.Source)) { $script:ZtDlState.Script = $script:ZtDlWeb.CoreWebView2.ExecuteScriptAsync($script:ZtHashScript) }
     })
     $web.Source = [Uri]$script:ZtDownloadPage
@@ -111,7 +111,7 @@ function Initialize-ZtDownload {
         param($sender, $e)
         $state = $script:ZtDlState
         if ($state.Operation -and -not $state.Result) {
-            if (-not (Show-ZtMessage -Owner $script:ZtDl.Window -Text 'Download wirklich abbrechen?' -Yes 'Download abbrechen' -No 'Weiter laden' -Danger)) { $e.Cancel = $true; return }
+            if (-not (Show-ZtMessage -Owner $script:ZtDl.Window -Text (Get-ZtText 'download.cancelAsk') -Yes (Get-ZtText 'download.cancelYes') -No (Get-ZtText 'download.cancelNo') -Danger)) { $e.Cancel = $true; return }
             $state.Operation.Cancel()
         }
         $script:ZtDlTimer.Stop()
@@ -131,7 +131,7 @@ function Start-ZtIsoDownload {
     $name = [IO.Path]::GetFileName(([Uri]$EventArgs.DownloadOperation.Uri).LocalPath)
     if (-not (Test-ZtMicrosoftUrl $EventArgs.DownloadOperation.Uri) -or $name -notlike '*.iso' -or $script:ZtDlState.Operation) {
         $EventArgs.Cancel = $true
-        if (-not $script:ZtDlState.Operation) { Set-ZtDownloadError 'Das ist keine ISO. Bitte auf der Seite „Windows 11-Datenträgerimage (ISO)“ wählen, nicht das Media Creation Tool.' }
+        if (-not $script:ZtDlState.Operation) { Set-ZtDownloadError (Get-ZtText 'download.notIso') }
         return
     }
     $EventArgs.Handled = $true # Eigene Anzeige statt der Downloadleiste des Browsers.
@@ -143,8 +143,8 @@ function Start-ZtIsoDownload {
 function Read-ZtSavePath {
     param([string]$Name)
     $dialog = New-Object Microsoft.Win32.SaveFileDialog
-    $dialog.Title = 'Wo soll die Windows-ISO gespeichert werden?'
-    $dialog.Filter = 'ISO-Datei (*.iso)|*.iso'
+    $dialog.Title = (Get-ZtText 'download.saveTitle')
+    $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
     $dialog.FileName = $Name
     if ($dialog.ShowDialog($script:ZtDl.Window)) { return $dialog.FileName }
 }
@@ -159,7 +159,7 @@ function Resolve-ZtIsoDownload {
         $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($path))).AvailableFreeSpace
         if ($size -gt 0 -and $free -lt $size) {
             $pending.Args.Cancel = $true
-            Set-ZtDownloadError "Zu wenig Platz auf $([IO.Path]::GetPathRoot($path)): nötig sind $([math]::Ceiling($size / 1GB)) GB."
+            Set-ZtDownloadError (Get-ZtText 'download.noSpace' ([IO.Path]::GetPathRoot($path)) ([math]::Ceiling($size / 1GB)))
             return
         }
         $pending.Args.ResultFilePath = $path
@@ -182,7 +182,7 @@ function Update-ZtDownload {
             $isos = @(ConvertFrom-ZtHashTable $task.Result)
             if ($isos.Count) { Add-ZtKnownIsos $isos; $state.Hashes = $isos.Count }
         }
-        catch { Write-Zt "Prüfsummen von der Downloadseite nicht lesbar: $($_.Exception.Message)" -Level warn }
+        catch { Write-Zt (Get-ZtText 'download.noHashes' $_.Exception.Message) -Level warn }
     }
     if (-not $state.Operation) { return }
     $operation = $state.Operation
@@ -191,10 +191,10 @@ function Update-ZtDownload {
     switch ([string]$operation.State) {
         'InProgress' {
             if ($total -gt 0) { $script:ZtDl.Progress.Value = 100 * $received / $total }
-            $script:ZtDl.StatusText.Text = 'Lade {0}: {1:N1} von {2:N1} GB' -f (Split-Path $state.Path -Leaf), $received, $total
+            $script:ZtDl.StatusText.Text = Get-ZtText 'download.progress' (Split-Path $state.Path -Leaf) $received $total
         }
         'Interrupted' {
-            $script:ZtDl.StatusText.Text = "Download unterbrochen ($($operation.InterruptReason))."
+            $script:ZtDl.StatusText.Text = (Get-ZtText 'download.interrupted' $operation.InterruptReason)
             $script:ZtDl.ResumeButton.Visibility = if ($operation.CanResume) { 'Visible' } else { 'Collapsed' }
             if (-not $operation.CanResume) { $state.Operation = $null }
         }

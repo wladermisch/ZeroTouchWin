@@ -88,6 +88,10 @@
   <Setter Property="BorderBrush" Value="{DynamicResource Edge}"/>
 </Style>
 <Style TargetType="ToolTip">
+  <Setter Property="Padding" Value="10,8"/>
+  <Setter Property="ContentTemplate">
+    <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="380" FontSize="13"/></DataTemplate></Setter.Value>
+  </Setter>
   <Setter Property="Background" Value="{DynamicResource Control}"/>
   <Setter Property="Foreground" Value="{DynamicResource Text}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>

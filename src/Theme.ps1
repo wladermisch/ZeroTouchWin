@@ -55,7 +55,7 @@ function Set-ZtTextColor {
 }
 
 function Initialize-ZtMessage {
-    param($Owner, [string]$Text, [string]$Title = 'ZeroTouchWin', [string]$Yes, [string]$No = 'Abbrechen', [switch]$Danger)
+    param($Owner, [string]$Text, [string]$Title = 'ZeroTouchWin', [string]$Yes, [string]$No = (Get-ZtText 'common.cancel'), [switch]$Danger)
     $script:ZtMsg = Import-ZtWindow 'Message'
     $msg = $script:ZtMsg
     $script:ZtMsgResult = $false
@@ -84,7 +84,7 @@ function Initialize-ZtMessage {
 
 # Hinweis (nur Text) oder Frage (mit -Yes). Gibt nur bei bewusster Zustimmung $true zurück.
 function Show-ZtMessage {
-    param($Owner, [string]$Text, [string]$Title = 'ZeroTouchWin', [string]$Yes, [string]$No = 'Abbrechen', [switch]$Danger)
+    param($Owner, [string]$Text, [string]$Title = 'ZeroTouchWin', [string]$Yes, [string]$No = (Get-ZtText 'common.cancel'), [switch]$Danger)
     Initialize-ZtMessage @PSBoundParameters
     $null = $script:ZtMsg.Window.ShowDialog()
     return [bool]$script:ZtMsgResult

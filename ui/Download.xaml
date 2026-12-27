@@ -1,21 +1,21 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Windows 11 bei Microsoft herunterladen" Width="1040" Height="800" MinWidth="760" MinHeight="600" WindowStartupLocation="CenterOwner"
+        Title="@download.title" Width="1040" Height="800" MinWidth="760" MinHeight="600" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Window}" FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource Text}">
   <Window.Resources>
     <!--STYLES-->
   </Window.Resources>
   <DockPanel Margin="20,16,20,16">
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-      <TextBlock Text="Offizielle Seite von Microsoft" FontSize="20" FontWeight="SemiBold"/>
-      <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="Zum Abschnitt „Windows 11-Datenträgerimage (ISO) für x64-Geräte“ scrollen, Windows 11 wählen, dann die Sprache, dann „64-bit Download“. Danach wirst du gefragt, wo die Datei gespeichert wird."/>
+      <TextBlock Text="@download.heading" FontSize="20" FontWeight="SemiBold"/>
+      <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="@download.hint"/>
     </StackPanel>
     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-      <Button Name="CloseButton" DockPanel.Dock="Right" Content="Schließen" MinWidth="110"/>
-      <Button Name="BrowserButton" DockPanel.Dock="Right" Content="Im eigenen Browser öffnen" Margin="8,0,8,0"/>
-      <Button Name="ResumeButton" DockPanel.Dock="Right" Content="Fortsetzen" Visibility="Collapsed" Margin="8,0,0,0"/>
+      <Button Name="CloseButton" DockPanel.Dock="Right" Content="@common.close" MinWidth="110"/>
+      <Button Name="BrowserButton" ToolTip="@tip.browser" DockPanel.Dock="Right" Content="@download.browser" Margin="8,0,8,0"/>
+      <Button Name="ResumeButton" DockPanel.Dock="Right" Content="@download.resume" Visibility="Collapsed" Margin="8,0,0,0"/>
       <StackPanel VerticalAlignment="Center">
-        <TextBlock Name="StatusText" TextWrapping="Wrap" Text="Noch kein Download gestartet."/>
+        <TextBlock Name="StatusText" TextWrapping="Wrap" Text="@download.idle"/>
         <ProgressBar Name="Progress" Height="6" Margin="0,6,0,0"/>
       </StackPanel>
     </DockPanel>

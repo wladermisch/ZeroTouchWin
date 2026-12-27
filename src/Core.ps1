@@ -1,17 +1,19 @@
 ﻿# Protokoll, Ereignisse, Systemprüfungen und Registry-Zugriff.
 
-$script:ZtVersion = '0.4.0'
+$script:ZtVersion = '0.5.0'
 
 function Initialize-Zt {
     param(
         [Parameter(Mandatory)][string]$Root,
         [string]$DataDir = (Join-Path $env:LOCALAPPDATA 'ZeroTouchWin'),
-        [hashtable]$Sync
+        [hashtable]$Sync,
+        [string]$Language
     )
     $script:ZtRoot = $Root
     $script:ZtDataDir = $DataDir
     $script:ZtSync = $Sync
     $null = New-Item -ItemType Directory -Force -Path $DataDir
+    Set-ZtLanguage $Language
     $script:ZtRunId = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss-fff'
     $script:ZtLogPath = Join-Path $DataDir "log_$($script:ZtRunId).txt"
     Add-Content -LiteralPath $script:ZtLogPath -Value "ZeroTouchWin $($script:ZtVersion), Windows $([Environment]::OSVersion.Version)" -Encoding UTF8
@@ -43,7 +45,7 @@ function Test-ZtAdmin {
 function Get-ZtBlocker {
     $os = Get-CimInstance Win32_OperatingSystem
     if ([int]$os.BuildNumber -lt 22000 -or $os.ProductType -ne 1) {
-        return "ZeroTouchWin unterstützt nur Windows 11. Gefunden: $($os.Caption), Build $($os.BuildNumber)."
+        return (Get-ZtText 'app.onlyWin11' $os.Caption $os.BuildNumber)
     }
     # Gibt ein Standardnutzer im UAC-Fenster ein fremdes Admin-Konto an, würden alle
     # Benutzereinstellungen im Profil des Admins landen statt beim angemeldeten Nutzer.
@@ -54,7 +56,7 @@ function Get-ZtBlocker {
         $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwnerSid
         $current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         if ($owner.Sid -and $owner.Sid -ne $current) {
-            return 'ZeroTouchWin läuft unter einem anderen Konto als dem angemeldeten. Bitte direkt mit einem Administratorkonto anmelden und neu starten.'
+            return (Get-ZtText 'app.otherAccount')
         }
     }
 }
@@ -70,7 +72,7 @@ function New-ZtRestorePoint {
         Set-ZtRegValue -Path $path -Name $name -Kind DWord -Value 0
         Checkpoint-Computer -Description 'ZeroTouchWin' -RestorePointType MODIFY_SETTINGS -ErrorAction Stop -WarningAction SilentlyContinue
         $new = @(Get-ComputerRestorePoint -ErrorAction Stop | Where-Object { $old -notcontains $_.SequenceNumber })
-        if ($new.Count -eq 0) { throw 'Windows hat keinen neuen Wiederherstellungspunkt angelegt.' }
+        if ($new.Count -eq 0) { throw (Get-ZtText 'run.restoreNone') }
     }
     finally {
         Restore-ZtRegValue -Path $path -Name $name -Before $before
@@ -87,7 +89,7 @@ function Split-ZtRegPath {
     $hive = switch ($parts[0]) {
         'HKLM' { 'LocalMachine' }
         'HKCU' { 'CurrentUser' }
-        default { throw "Unbekannter Registry-Bereich: $Path" }
+        default { throw (Get-ZtText 'error.regHive' $Path) }
     }
     return [pscustomobject]@{ Hive = $hive; SubKey = $parts[1] }
 }
@@ -193,7 +195,7 @@ function ConvertTo-ZtRegData {
         'Binary' { return , [byte[]]@($Value) }
         'MultiString' { return , [string[]]@($Value) }
         { $_ -in 'String', 'ExpandString' } { return [string]$Value }
-        default { throw "Registry-Typ wird nicht unterstützt: $Kind" }
+        default { throw (Get-ZtText 'error.regKind' $Kind) }
     }
 }
 

@@ -12,10 +12,10 @@ function Export-ZtSettings {
 # Die Datei kann von irgendwem stammen. Übernommen wird nur, was ZeroTouchWin selbst kennt.
 function Import-ZtSettings {
     param([Parameter(Mandatory)][string]$Path)
-    if ((Get-Item -LiteralPath $Path -ErrorAction Stop).Length -gt 1MB) { throw 'Das ist keine Einstellungsdatei von ZeroTouchWin.' }
-    try { $data = Read-ZtJson $Path } catch { throw 'Die Datei ist beschädigt oder keine Einstellungsdatei von ZeroTouchWin.' }
-    if (-not $data -or [string]$data.format -ne $script:ZtSettingsFormat) { throw 'Das ist keine Einstellungsdatei von ZeroTouchWin.' }
-    if ([string]$data.version -ne '1') { throw 'Die Datei stammt aus einer neueren Version von ZeroTouchWin.' }
+    if ((Get-Item -LiteralPath $Path -ErrorAction Stop).Length -gt 1MB) { throw (Get-ZtText 'settings.notOurs') }
+    try { $data = Read-ZtJson $Path } catch { throw (Get-ZtText 'settings.broken') }
+    if (-not $data -or [string]$data.format -ne $script:ZtSettingsFormat) { throw (Get-ZtText 'settings.notOurs') }
+    if ([string]$data.version -ne '1') { throw (Get-ZtText 'settings.newer') }
     $known = @(Get-ZtActions | ForEach-Object { $_.id })
     $wanted = @($data.actions | Where-Object { $_ } | ForEach-Object { [string]$_ })
     $result = [pscustomobject]@{
@@ -34,9 +34,9 @@ function Import-ZtSettings {
 function Save-ZtSettingsDialog {
     param($Owner, [string[]]$ActionIds = @(), $Setup)
     $dialog = New-Object Microsoft.Win32.SaveFileDialog
-    $dialog.Title = 'Einstellungen speichern'
-    $dialog.Filter = 'ZeroTouchWin-Einstellungen (*.json)|*.json'
-    $dialog.FileName = 'ZeroTouchWin-Einstellungen.json'
+    $dialog.Title = (Get-ZtText 'settings.save')
+    $dialog.Filter = "$(Get-ZtText 'settings.file') (*.json)|*.json"
+    $dialog.FileName = 'ZeroTouchWin-Settings.json'
     if (-not $dialog.ShowDialog($Owner)) { return }
     try { Export-ZtSettings -Path $dialog.FileName -ActionIds $ActionIds -Setup $Setup }
     catch { $null = Show-ZtMessage -Owner $Owner -Text $_.Exception.Message }
@@ -45,13 +45,13 @@ function Save-ZtSettingsDialog {
 function Open-ZtSettingsDialog {
     param($Owner)
     $dialog = New-Object Microsoft.Win32.OpenFileDialog
-    $dialog.Title = 'Einstellungen laden'
-    $dialog.Filter = 'ZeroTouchWin-Einstellungen (*.json)|*.json'
+    $dialog.Title = (Get-ZtText 'settings.load')
+    $dialog.Filter = "$(Get-ZtText 'settings.file') (*.json)|*.json"
     if (-not $dialog.ShowDialog($Owner)) { return }
     try {
         $settings = Import-ZtSettings $dialog.FileName
         if ($settings.Unknown.Count) {
-            $null = Show-ZtMessage -Owner $Owner -Text "$($settings.Unknown.Count) Einstellungen kennt diese Version nicht, sie werden ausgelassen."
+            $null = Show-ZtMessage -Owner $Owner -Text (Get-ZtText 'settings.unknown' $settings.Unknown.Count)
         }
         return $settings
     }

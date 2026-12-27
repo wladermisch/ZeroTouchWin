@@ -21,44 +21,61 @@
     <ScrollViewer Grid.Row="0" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Name="SidePanel" Margin="0,0,8,0">
         <TextBlock Text="ZeroTouchWin" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
-        <TextBlock Text="Windows 11, sauber eingerichtet" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
+        <TextBlock Text="@main.subtitle" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
 
-        <Button Name="WizardButton" Content="Stick oder ISO erstellen ..." Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Margin="0,0,0,4"/>
-        <TextBlock Text="Installiert Windows auf anderen PCs automatisch und sauber." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,20"/>
+        <Button Name="WizardButton" ToolTip="@tip.wizard" Content="@main.wizard" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Margin="0,0,0,4"/>
+        <TextBlock Text="@main.wizardHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,20"/>
 
-        <TextBlock Text="Diesen PC aufräumen" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <Button Name="RecommendedButton" Content="Empfohlen" Margin="0,0,0,6"/>
-        <Button Name="MinimalButton" Content="Minimal" Margin="0,0,0,6"/>
-        <Button Name="ThoroughButton" Content="Gründlich" Margin="0,0,0,6"/>
-        <Button Name="ClearButton" Content="Auswahl leeren" Margin="0,0,0,6"/>
+        <TextBlock Text="@main.thisPc" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <Button Name="RecommendedButton" ToolTip="@tip.empfohlen" Content="@preset.empfohlen.title" Margin="0,0,0,6"/>
+        <Button Name="MinimalButton" ToolTip="@tip.minimal" Content="@preset.minimal.title" Margin="0,0,0,6"/>
+        <Button Name="ThoroughButton" ToolTip="@tip.gruendlich" Content="@preset.gruendlich.title" Margin="0,0,0,6"/>
+        <Button Name="ClearButton" ToolTip="@tip.clear" Content="@main.clear" Margin="0,0,0,6"/>
         <Grid Margin="0,0,0,8">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
-          <Button Name="LoadButton" Content="Laden ..." ToolTip="Einstellungen aus einer Datei laden"/>
-          <Button Name="SaveButton" Grid.Column="2" Content="Speichern ..." ToolTip="Einstellungen in einer Datei speichern"/>
+          <Button Name="LoadButton" Content="@main.load" ToolTip="@main.loadHint"/>
+          <Button Name="SaveButton" Grid.Column="2" Content="@main.save" ToolTip="@main.saveHint"/>
         </Grid>
         <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
 
-        <CheckBox Name="RestoreCheck" IsChecked="True" Content="Wiederherstellungspunkt" Margin="0,0,0,8"/>
-        <CheckBox Name="DryRunCheck" Content="Nur Vorschau" Margin="0,0,0,16"/>
-        <Button Name="UndoButton" Content="Letzten Lauf zurücksetzen"/>
+        <CheckBox Name="RestoreCheck" ToolTip="@tip.restorePoint" IsChecked="True" Content="@main.restorePoint" Margin="0,0,0,8"/>
+        <CheckBox Name="DryRunCheck" ToolTip="@tip.dryRun" Content="@main.dryRun" Margin="0,0,0,16"/>
+        <Button Name="UndoButton" ToolTip="@tip.undo" Content="@main.undo"/>
       </StackPanel>
     </ScrollViewer>
 
     <Border Grid.Row="0" Grid.Column="2" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4">
-      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Name="ActionList" Margin="16,2,16,12"/>
-      </ScrollViewer>
+      <DockPanel>
+<Grid DockPanel.Dock="Top" Margin="16,14,16,4">
+  <TextBox Name="SearchBox" Padding="8,6" ToolTip="@tip.search" AutomationProperties.Name="@common.search"/>
+  <TextBlock Text="@common.search" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+    <TextBlock.Style>
+      <Style TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+      </Style>
+    </TextBlock.Style>
+  </TextBlock>
+</Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock Name="NoMatchText" Text="@common.noMatch" Foreground="{DynamicResource Muted}" Visibility="Collapsed" Margin="16,14"/>
+            <StackPanel Name="ActionList" Margin="16,2,16,12"/>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
     </Border>
 
     <ProgressBar Name="Progress" Grid.Row="1" Grid.ColumnSpan="3" Height="6" Margin="0,16,0,8"/>
     <TextBox Name="LogBox" Grid.Row="2" Grid.ColumnSpan="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
              Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" Padding="8" FontFamily="Consolas" FontSize="12"/>
     <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,14,0,0" LastChildFill="False">
-      <Button Name="ThemeButton" DockPanel.Dock="Left" Content="Helles Design" Margin="0,0,8,0"/>
-      <Button Name="ReportButton" DockPanel.Dock="Left" Content="Bericht öffnen" Visibility="Collapsed" Margin="0,0,8,0"/>
-      <Button Name="RestartButton" DockPanel.Dock="Left" Content="Neu starten" Visibility="Collapsed"/>
-      <Button Name="StartButton" DockPanel.Dock="Right" Content="Starten" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold" MinWidth="190"/>
-      <Button Name="CancelButton" DockPanel.Dock="Right" Content="Abbrechen" Visibility="Collapsed" MinWidth="190"/>
+      <Button Name="ThemeButton" ToolTip="@tip.theme" DockPanel.Dock="Left" Content="@main.light" Margin="0,0,8,0"/>
+      <ComboBox Name="LanguageBox" ToolTip="@tip.language" DockPanel.Dock="Left" Padding="8,6" MinWidth="170" Margin="0,0,8,0" AutomationProperties.Name="@main.language"/>
+      <Button Name="ReportButton" ToolTip="@tip.report" DockPanel.Dock="Left" Content="@main.report" Visibility="Collapsed" Margin="0,0,8,0"/>
+      <Button Name="RestartButton" ToolTip="@tip.restart" DockPanel.Dock="Left" Content="@main.restart" Visibility="Collapsed"/>
+      <Button Name="StartButton" ToolTip="@tip.start" DockPanel.Dock="Right" Content="@main.start" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold" MinWidth="190"/>
+      <Button Name="CancelButton" ToolTip="@tip.cancel" DockPanel.Dock="Right" Content="@common.cancel" Visibility="Collapsed" MinWidth="190"/>
     </DockPanel>
   </Grid>
 </Window>

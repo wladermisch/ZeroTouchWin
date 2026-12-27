@@ -21,7 +21,8 @@ function Invoke-ZtStep {
         'hibernate' { return Invoke-ZtHibernateStep }
         'temp' { return Invoke-ZtTempStep }
         'wallpaper' { return Invoke-ZtWallpaperStep }
-        default { throw "Unbekannte Schrittart: $($Step.type)" }
+        'flowlauncher' { return Invoke-ZtFlowLauncherStep }
+        default { throw (Get-ZtText 'error.stepType' $Step.type) }
     }
 }
 
@@ -42,7 +43,7 @@ function Invoke-ZtRegistryStep {
 
     $now = Get-ZtRegValue -Path $Step.path -Name $Step.name
     if (-not (Test-ZtRegEqual -Current $now -Kind $Step.kind -Value $Step.value)) {
-        throw "Windows hat den Wert nicht übernommen: $($Step.path)\$($Step.name)"
+        throw (Get-ZtText 'error.regRejected' $Step.path $Step.name)
     }
     return 'ok'
 }
@@ -83,7 +84,7 @@ function Test-ZtAppxName {
 function Invoke-ZtAppxStep {
     param($Step)
     foreach ($protected in $script:ZtProtectedApps) {
-        if (Test-ZtAppxName -PackageName $protected -Wanted $Step.name) { throw "Geschützte App wird nicht entfernt: $($Step.name)" }
+        if (Test-ZtAppxName -PackageName $protected -Wanted $Step.name) { throw (Get-ZtText 'error.protectedApp' $Step.name) }
     }
 
     # Die Abfragen dauern mehrere Sekunden, deshalb nur einmal pro Lauf.
@@ -112,7 +113,7 @@ function Invoke-ZtAppxStep {
     if ($provisioned.Count -gt 0) {
         $left += @(Get-AppxProvisionedPackage -Online -ErrorAction Stop | Where-Object { Test-ZtAppxName -PackageName $_.DisplayName -Wanted $Step.name })
     }
-    if ($left.Count -gt 0) { throw "App ist noch vorhanden: $($Step.name). $($errors -join ' ')" }
+    if ($left.Count -gt 0) { throw (Get-ZtText 'error.appLeft' $Step.name ($errors -join ' ')) }
     foreach ($message in $errors) { Write-Zt "$($Step.name): $message" -Level warn }
 
     Add-ZtBackup ([pscustomobject]@{ type = 'appx'; name = $Step.name })
@@ -123,10 +124,10 @@ function Get-ZtWingetPath {
     $command = Get-Command winget.exe -ErrorAction SilentlyContinue
     if (-not $command) {
         # Kurz nach der ersten Anmeldung ist winget vorhanden, aber oft noch nicht registriert.
-        try { Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop } catch { Write-Zt "winget-Registrierung: $($_.Exception.Message)" -Level warn }
+        try { Add-AppxPackage -RegisterByFamilyName -MainPackage 'Microsoft.DesktopAppInstaller_8wekyb3d8bbwe' -ErrorAction Stop } catch { Write-Zt (Get-ZtText 'winget.register' $_.Exception.Message) -Level warn }
         $command = Get-Command winget.exe -ErrorAction SilentlyContinue
     }
-    if (-not $command) { throw 'winget fehlt. Bitte im Microsoft Store den „App-Installer“ aktualisieren und erneut starten.' }
+    if (-not $command) { throw (Get-ZtText 'winget.missing') }
     return $command.Source
 }
 
@@ -136,23 +137,34 @@ function Invoke-ZtWinget {
     $process = Start-Process -FilePath (Get-ZtWingetPath) -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $null = $process.Handle # Ohne diesen Zugriff bleibt ExitCode in PowerShell 5.1 leer.
     if (-not $process.WaitForExit($TimeoutMinutes * 60000)) {
-        try { $process.Kill() } catch { Write-Zt "winget ließ sich nicht beenden: $($_.Exception.Message)" -Level warn }
-        throw "Installation nach $TimeoutMinutes Minuten abgebrochen: $Id"
+        try { $process.Kill() } catch { Write-Zt (Get-ZtText 'winget.noStop' $_.Exception.Message) -Level warn }
+        throw (Get-ZtText 'winget.timeout' $TimeoutMinutes $Id)
     }
     return $process.ExitCode
 }
 
 function Invoke-ZtWingetStep {
     param($Step)
-    if ($Step.id -notmatch '^[A-Za-z0-9.+_-]+$') { throw "Ungültige winget-ID: $($Step.id)" }
+    if ($Step.id -notmatch '^[A-Za-z0-9.+_-]+$') { throw (Get-ZtText 'winget.badId' $Step.id) }
     $code = Invoke-ZtWinget -Id $Step.id
     switch ($code) {
         0 { return 'ok' }
         -1978334967 { return 'ok' }        # 0x8A150109: fertig nach Neustart
         -1978335189 { return 'unchanged' } # 0x8A15002B: kein Update nötig
         -1978335135 { return 'unchanged' } # 0x8A150061: bereits installiert
-        default { throw ('winget meldet Fehler 0x{0:X8} bei {1}' -f $code, $Step.id) }
+        default { throw (Get-ZtText 'winget.error' $code $Step.id) }
     }
+}
+
+# Läuft vor der Installation von Flow Launcher, denn der liest die Datei nur beim Start.
+# Zahlen statt Namen: So speichert Flow Launcher die Auswahl selbst (1 = Everything).
+function Invoke-ZtFlowLauncherStep {
+    $folder = Join-Path $env:APPDATA 'FlowLauncher\Settings\Plugins\Flow.Launcher.Plugin.Explorer'
+    $file = Join-Path $folder 'Settings.json'
+    if (Test-Path -LiteralPath $file) { return 'unchanged' } # Vorhandene Einstellungen gehören dem Nutzer.
+    $null = New-Item -ItemType Directory -Force -Path $folder -ErrorAction Stop
+    [IO.File]::WriteAllText($file, '{"IndexSearchEngine":1,"PathEnumerationEngine":1}', (New-Object Text.UTF8Encoding $false))
+    return 'ok'
 }
 
 # --- OneDrive ---------------------------------------------------------------
@@ -181,7 +193,7 @@ function Get-ZtOneDriveUninstaller {
 
 function Invoke-ZtOneDriveStep {
     if (Test-ZtOneDriveInUse) {
-        throw 'OneDrive ist mit einem Konto verbunden und bleibt deshalb. Bitte zuerst in OneDrive „Verknüpfung dieses PCs aufheben“ wählen und prüfen, ob alle Dateien auf dem PC liegen.'
+        throw (Get-ZtText 'onedrive.inUse')
     }
     # Windows richtet OneDrive erst bei der ersten Anmeldung ein. Ohne diesen Eintrag käme es wieder.
     $run = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -195,13 +207,13 @@ function Invoke-ZtOneDriveStep {
         # Das Programm liegt teils im Benutzerordner und läuft hier mit Adminrechten.
         $signature = Get-AuthenticodeSignature -LiteralPath $uninstaller.File -ErrorAction Stop
         if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
-            throw "Das Deinstallationsprogramm ist nicht von Microsoft signiert: $($uninstaller.File)"
+            throw (Get-ZtText 'onedrive.unsigned' $uninstaller.File)
         }
         $process = Start-Process -FilePath $uninstaller.File -ArgumentList $uninstaller.Arguments -WindowStyle Hidden -PassThru
-        if (-not $process.WaitForExit(300000)) { throw 'Die Deinstallation von OneDrive dauert zu lange.' }
+        if (-not $process.WaitForExit(300000)) { throw (Get-ZtText 'onedrive.timeout') }
     }
     for ($i = 0; $i -lt 30 -and (Test-ZtOneDriveInstalled); $i++) { Start-Sleep -Seconds 1 }
-    if (Test-ZtOneDriveInstalled) { throw 'OneDrive ließ sich nicht entfernen.' }
+    if (Test-ZtOneDriveInstalled) { throw (Get-ZtText 'onedrive.failed') }
     return 'ok'
 }
 
@@ -212,15 +224,15 @@ function Test-ZtBattery { return [bool](Get-CimInstance Win32_Battery -ErrorActi
 function Set-ZtHibernate {
     param([bool]$On)
     $null = & "$env:SystemRoot\System32\powercfg.exe" /hibernate $(if ($On) { 'on' } else { 'off' })
-    if ($LASTEXITCODE -ne 0) { throw "powercfg meldet Fehler $LASTEXITCODE." }
+    if ($LASTEXITCODE -ne 0) { throw (Get-ZtText 'hibernate.error' $LASTEXITCODE) }
 }
 
 function Invoke-ZtHibernateStep {
-    if (Test-ZtBattery) { Write-Zt '    Gerät mit Akku, der Ruhezustand bleibt an.'; return 'unchanged' }
+    if (Test-ZtBattery) { Write-Zt "    $(Get-ZtText 'hibernate.battery')"; return 'unchanged' }
     $before = Get-ZtRegValue -Path 'HKLM\SYSTEM\CurrentControlSet\Control\Power' -Name 'HibernateEnabled'
     # Fehlt der Wert, unterstützt das Gerät den Ruhezustand nicht, etwa eine VM.
     if (-not $before.Exists -or $before.Value -eq 0) { return 'unchanged' }
-    Add-ZtBackup ([pscustomobject]@{ type = 'hibernate'; name = 'Ruhezustand' })
+    Add-ZtBackup ([pscustomobject]@{ type = 'hibernate'; name = (Get-ZtText 'hibernate.name') })
     Set-ZtHibernate $false
     return 'ok'
 }
@@ -250,7 +262,7 @@ function Invoke-ZtTempStep {
             catch { continue } # In Benutzung oder geschützt: bleibt einfach liegen.
         }
     }
-    Write-Zt "    $removed Einträge gelöscht."
+    Write-Zt "    $(Get-ZtText 'temp.removed' $removed)"
     return $(if ($removed) { 'ok' } else { 'unchanged' })
 }
 
@@ -259,7 +271,7 @@ function Set-ZtWallpaper {
     if (-not ('Zt.Desktop' -as [type])) {
         Add-Type -Namespace Zt -Name Desktop -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint param, string value, uint flags);'
     }
-    if (-not [Zt.Desktop]::SystemParametersInfo(20, 0, $File, 3)) { throw 'Das Hintergrundbild ließ sich nicht setzen.' }
+    if (-not [Zt.Desktop]::SystemParametersInfo(20, 0, $File, 3)) { throw (Get-ZtText 'wallpaper.failed') }
 }
 
 # Nur wenn der Desktop gerade Blickpunkt zeigt. Ein eigenes Bild bleibt.

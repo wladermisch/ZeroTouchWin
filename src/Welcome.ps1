@@ -32,10 +32,10 @@ function Initialize-ZtWelcome {
 function Read-ZtWelcome {
     $welcome = $script:ZtWelcome
     $name = $welcome.NameBox.Text.Trim()
-    if (-not $name) { throw 'Bitte gib deinen Namen ein.' }
+    if (-not $name) { throw (Get-ZtText 'welcome.noName') }
     Assert-ZtUserName $name
-    if ($name -eq $env:COMPUTERNAME) { throw 'So heißt schon der PC. Bitte wähle einen anderen Namen.' }
-    if (Test-ZtUserExists $name) { throw 'Diesen Namen gibt es auf dem PC schon. Bitte wähle einen anderen.' }
+    if ($name -eq $env:COMPUTERNAME) { throw (Get-ZtText 'welcome.nameIsPc') }
+    if (Test-ZtUserExists $name) { throw (Get-ZtText 'welcome.nameTaken') }
     $ids = @($script:ZtWelcomeIds | Where-Object { $_ -notlike 'prog-*' -and $_ -notin 'ui-dunkel', 'ui-links' })
     if ($welcome.DarkRadio.IsChecked) { $ids += 'ui-dunkel' }
     if ($welcome.LeftRadio.IsChecked) { $ids += 'ui-links' }
@@ -93,7 +93,7 @@ function Remove-ZtSetupAccount {
         $sid = $user.SID.Value
         Get-CimInstance Win32_UserProfile -Filter "SID='$sid'" -ErrorAction Stop | Remove-CimInstance -ErrorAction Stop
         Remove-LocalUser -Name $Name -ErrorAction Stop
-        Write-Zt 'Hilfskonto entfernt.' -Level ok
+        Write-Zt (Get-ZtText 'first.helperGone') -Level ok
     }
-    catch { Write-Zt "Das gesperrte Hilfskonto $Name ließ sich nicht ganz entfernen: $($_.Exception.Message)" -Level warn }
+    catch { Write-Zt (Get-ZtText 'first.helperLeft' $Name $_.Exception.Message) -Level warn }
 }

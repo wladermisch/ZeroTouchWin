@@ -12,7 +12,7 @@ function Test-ZtInternet {
 function Wait-ZtInternet {
     param([int]$Minutes)
     $end = (Get-Date).AddMinutes($Minutes)
-    if (-not (Test-ZtInternet)) { Write-Zt "Kein Internet. Warte bis zu $Minutes Minuten, bitte LAN-Kabel anschließen oder WLAN verbinden ..." -Level warn }
+    if (-not (Test-ZtInternet)) { Write-Zt (Get-ZtText 'first.wait' $Minutes) -Level warn }
     while (-not (Test-ZtInternet)) {
         if ((Get-Date) -ge $end) { return $false }
         Start-Sleep -Seconds 5
@@ -49,7 +49,7 @@ function Invoke-ZtPrograms {
     param([string[]]$ActionIds, [int]$WaitMinutes)
     if (-not $ActionIds) { return @() }
     if (-not (Wait-ZtInternet -Minutes $WaitMinutes)) {
-        Write-Zt 'Weiterhin kein Internet. Die Programme folgen bei der nächsten Anmeldung.' -Level warn
+        Write-Zt (Get-ZtText 'first.offline') -Level warn
         return $ActionIds
     }
     $result = Invoke-ZtRun -ActionIds $ActionIds -NoRestorePoint
@@ -61,7 +61,7 @@ function Invoke-ZtPrograms {
 function Invoke-ZtUserSetup {
     param($Plan)
     if (-not (Test-ZtResumeTask)) { Register-ZtResume }
-    Write-Zt 'Warte auf Angaben im Willkommensfenster ...'
+    Write-Zt (Get-ZtText 'first.welcome')
     $answer = Show-ZtWelcome -ActionIds @($Plan.actions)
     New-ZtUserAccount -Name $answer.User
     $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; actions = @($answer.Actions) } | ConvertTo-Json
@@ -69,7 +69,7 @@ function Invoke-ZtUserSetup {
     Register-ZtResume -User "$env:COMPUTERNAME\$($answer.User)"
     Set-ZtAutoLogon -User $answer.User
     Disable-ZtSetupAccount -Name $env:USERNAME
-    Write-Zt "Konto $($answer.User) ist angelegt. Kurzer Neustart, danach geht es von selbst weiter." -Level ok
+    Write-Zt (Get-ZtText 'first.account' $answer.User) -Level ok
     Restart-ZtComputer -Seconds 5
 }
 
@@ -92,7 +92,7 @@ function Invoke-ZtFirstLogon {
     $rest = @($apps) + @($missing)
     if ($rest.Count) { Set-ZtPending -ActionIds $rest -Attempt 0 } else { Unregister-ZtResume }
     Complete-ZtAccount
-    Write-Zt 'Einrichtung abgeschlossen. Der PC startet in 30 Sekunden neu. Danach legst du dein Passwort fest.' -Level ok
+    Write-Zt (Get-ZtText 'first.done') -Level ok
     Restart-ZtComputer
 }
 
@@ -113,15 +113,15 @@ function Invoke-ZtResume {
 
     if ($missing.Count -eq 0) {
         Unregister-ZtResume
-        Write-Zt 'Alles erledigt. Viel Spaß mit dem neuen PC.' -Level ok
+        Write-Zt (Get-ZtText 'first.allDone') -Level ok
     }
     elseif ($attempt -ge $script:ZtMaxResumes) {
         Unregister-ZtResume
-        Write-Zt "Diese Programme ließen sich nicht installieren: $($missing -join ', '). Du kannst sie über Start.bat in $($script:ZtRoot) erneut wählen." -Level error
+        Write-Zt (Get-ZtText 'first.gaveUp' ($missing -join ', ') $script:ZtRoot) -Level error
     }
     else {
         Set-ZtPending -ActionIds $missing -Attempt $attempt
-        Write-Zt "Noch offen: $($missing -join ', '). Nächster Versuch bei der nächsten Anmeldung." -Level warn
+        Write-Zt (Get-ZtText 'first.open' ($missing -join ', ')) -Level warn
     }
 }
 
@@ -135,9 +135,9 @@ function Complete-ZtAccount {
     Remove-ZtRegValue -Path 'HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name 'DisablePrivacyExperience'
     # Von der Antwortdatei angelegte Konten müssten ihr Passwort sonst alle 42 Tage ändern.
     $null = & "$env:SystemRoot\System32\net.exe" accounts /maxpwage:unlimited
-    if ($LASTEXITCODE -ne 0) { Write-Zt 'Der Ablauf des Passworts ließ sich nicht abschalten.' -Level warn }
+    if ($LASTEXITCODE -ne 0) { Write-Zt (Get-ZtText 'first.maxAge') -Level warn }
     $null = & "$env:SystemRoot\System32\net.exe" user $env:USERNAME /logonpasswordchg:yes
-    if ($LASTEXITCODE -ne 0) { Write-Zt 'Bitte lege in den Einstellungen selbst ein Passwort fest.' -Level warn }
+    if ($LASTEXITCODE -ne 0) { Write-Zt (Get-ZtText 'first.setPassword') -Level warn }
 }
 
 function Restart-ZtComputer {

@@ -6,7 +6,7 @@ function Get-ZtKnownIsos {
     $learned = Join-Path $script:ZtDataDir 'iso-hashes.json'
     if (Test-Path -LiteralPath $learned) {
         try { $isos += @((Read-ZtJson $learned).isos) }
-        catch { Write-Zt "Gemerkte Prüfsummen sind unlesbar: $($_.Exception.Message)" -Level warn }
+        catch { Write-Zt (Get-ZtText 'iso.learnedBad' $_.Exception.Message) -Level warn }
     }
     return $isos
 }
@@ -22,7 +22,7 @@ function Add-ZtKnownIsos {
     $all = @{}
     if (Test-Path -LiteralPath $file) {
         try { foreach ($iso in (Read-ZtJson $file).isos) { $all[[string]$iso.sha256] = $iso } }
-        catch { Write-Zt 'Gemerkte Prüfsummen waren unlesbar und werden neu angelegt.' -Level warn }
+        catch { Write-Zt (Get-ZtText 'iso.learnedReset') -Level warn }
     }
     foreach ($iso in $Isos) { $all[[string]$iso.sha256] = $iso }
     $json = [pscustomobject]@{ isos = @($all.Values) } | ConvertTo-Json -Depth 4
@@ -69,7 +69,7 @@ function Stop-ZtIsoHash {
     param($Job)
     if (-not $Job -or -not $Job.Ps) { return }
     $Job.Cancel = $true
-    try { $null = $Job.Ps.EndInvoke($Job.Async) } catch { Write-Zt "Prüfung beendet: $($_.Exception.Message)" -Level warn }
+    try { $null = $Job.Ps.EndInvoke($Job.Async) } catch { Write-Zt (Get-ZtText 'iso.stopped' $_.Exception.Message) -Level warn }
     $runspace = $Job.Ps.Runspace
     $Job.Ps.Dispose()
     $runspace.Dispose()

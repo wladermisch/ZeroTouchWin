@@ -1,7 +1,5 @@
 ﻿# Assistent für dich als Ersteller: führt in sechs Schritten zum fertigen Stick oder zur ISO.
 
-$script:ZtWizardTitles = 'Was möchtest du erstellen?', 'Windows', 'Benutzerkonto', 'Aufräumen und Einstellungen', 'Programme', 'Passt alles?'
-
 function Initialize-ZtWizard {
     $script:ZtWiz = Import-ZtWindow 'Wizard'
     $wiz = $script:ZtWiz
@@ -9,14 +7,14 @@ function Initialize-ZtWizard {
     $script:ZtWizResult = $null
     $script:ZtWizCheck = @{ Job = $null; Status = 'none'; Text = '' }
     $actions = Get-ZtActions
-    $wiz.Checks = Add-ZtActionList -Panel $wiz.SettingsList -Actions @($actions | Where-Object { $_.id -notlike 'prog-*' }) -OnClick { $script:ZtWiz.PresetHint.Text = 'Eigene Auswahl' }
+    $wiz.Checks = Add-ZtActionList -Panel $wiz.SettingsList -Actions @($actions | Where-Object { $_.id -notlike 'prog-*' }) -OnClick { $script:ZtWiz.PresetHint.Text = (Get-ZtText 'preset.custom') }
     $programs = Add-ZtActionList -Panel $wiz.ProgramList -Actions @($actions | Where-Object { $_.id -like 'prog-*' })
     foreach ($key in $programs.Keys) { $wiz.Checks[$key] = $programs[$key] }
 
-    foreach ($key in $script:ZtEditions.Keys) { Add-ZtComboItem -Box $wiz.EditionBox -Text $script:ZtEditions[$key].Title -Tag $key }
-    foreach ($key in $script:ZtRegions.Keys) { Add-ZtComboItem -Box $wiz.RegionBox -Text $script:ZtRegions[$key].Title -Tag $key }
+    foreach ($key in $script:ZtEditions.Keys) { Add-ZtComboItem -Box $wiz.EditionBox -Text (Get-ZtEditionTitle $key) -Tag $key }
+    foreach ($key in $script:ZtRegions.Keys) { Add-ZtComboItem -Box $wiz.RegionBox -Text (Get-ZtText "region.$key") -Tag $key }
     $wiz.EditionBox.SelectedIndex = 0
-    $wiz.RegionBox.SelectedIndex = 0
+    $wiz.RegionBox.SelectedIndex = [array]::IndexOf(@($script:ZtRegions.Keys), (Get-ZtDefaultRegion))
     Select-ZtWizardPreset 'empfohlen'
     Import-ZtWizardChoices
 
@@ -27,8 +25,8 @@ function Initialize-ZtWizard {
     $wiz.StickRefreshButton.Add_Click({ Update-ZtStickList })
     $wiz.IsoButton.Add_Click({
         $dialog = New-Object Microsoft.Win32.OpenFileDialog
-        $dialog.Title = 'Original-ISO von Windows 11 wählen'
-        $dialog.Filter = 'ISO-Datei (*.iso)|*.iso'
+        $dialog.Title = (Get-ZtText 'wizard.isoTitle')
+        $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
         if ($dialog.ShowDialog($script:ZtWiz.Window)) { Set-ZtWizardIso $dialog.FileName }
     })
     $wiz.DownloadButton.Add_Click({
@@ -50,7 +48,7 @@ function Initialize-ZtWizard {
     $wiz.CleanButton.Add_Click({
         $item = $script:ZtWiz.DriveBox.SelectedItem
         if (-not $item) { return }
-        if (Show-ZtMessage -Owner $script:ZtWiz.Window -Text "ZeroTouchWin von $($item.Tag) entfernen? Der normale Installationsstick bleibt erhalten." -Yes 'Entfernen') {
+        if (Show-ZtMessage -Owner $script:ZtWiz.Window -Text (Get-ZtText 'wizard.cleanAsk' $item.Tag) -Yes (Get-ZtText 'wizard.cleanYes')) {
             $script:ZtWizResult = @{ Mode = 'clean'; Ids = @(); Media = @{ Path = $item.Tag } }
             $script:ZtWiz.Window.Close()
         }
@@ -60,6 +58,7 @@ function Initialize-ZtWizard {
     $wiz.ThoroughButton.Add_Click({ Select-ZtWizardPreset 'gruendlich' })
     $wiz.BackButton.Add_Click({ Set-ZtWizardPage ($script:ZtWizPage - 1) })
     $wiz.NextButton.Add_Click({ Step-ZtWizard })
+    Initialize-ZtSearch -Box $wiz.SearchBox -Panel $wiz.SettingsList
     Update-ZtWizardMedium
     Set-ZtWizardPage 1
 }
@@ -88,9 +87,9 @@ function Update-ZtStickList {
     $wiz = $script:ZtWiz
     $wiz.StickBox.Items.Clear()
     try { foreach ($stick in Get-ZtSticks) { Add-ZtComboItem -Box $wiz.StickBox -Text $stick.Title -Tag $stick.Key } }
-    catch { $wiz.StickHint.Text = "Die Laufwerke ließen sich nicht lesen: $($_.Exception.Message)"; return }
-    $wiz.StickHint.Text = if ($wiz.StickBox.Items.Count) { 'Externe Festplatten und SSDs erscheinen zum Schutz deiner Daten nicht. Von großen Sticks werden 32 GB genutzt.' }
-    else { 'Kein passender Stick gefunden. Nötig sind mindestens 8 GB, für aktuelle ISOs besser 16 GB. Externe Festplatten und SSDs erscheinen zum Schutz deiner Daten nicht.' }
+    catch { $wiz.StickHint.Text = (Get-ZtText 'wizard.drivesFailed' $_.Exception.Message); return }
+    $wiz.StickHint.Text = if ($wiz.StickBox.Items.Count) { (Get-ZtText 'wizard.stickHint') }
+    else { (Get-ZtText 'wizard.stickNone') }
 }
 
 function Update-ZtDrives {
@@ -98,8 +97,8 @@ function Update-ZtDrives {
     $box.Items.Clear()
     foreach ($drive in Get-ZtMediaDrives) { Add-ZtComboItem -Box $box -Text $drive.Title -Tag $drive.Path }
     if ($box.Items.Count) { $box.SelectedIndex = 0 }
-    $script:ZtWiz.DriveHint.Text = if ($box.Items.Count) { 'Der Stick wird nicht formatiert, vorhandene Dateien bleiben erhalten.' }
-    else { 'Kein Installationsstick gefunden. Erstelle ihn zuerst mit dem Media Creation Tool von Microsoft und klicke dann auf „Aktualisieren“.' }
+    $script:ZtWiz.DriveHint.Text = if ($box.Items.Count) { (Get-ZtText 'wizard.driveHint') }
+    else { (Get-ZtText 'wizard.driveNone') }
 }
 
 # --- Echtheit der ISO -------------------------------------------------------
@@ -121,7 +120,7 @@ function Update-ZtWizardCheck {
     Set-ZtTextColor $wiz.CheckText 'Muted'
     if (-not $check.Job.Done) {
         $wiz.CheckProgress.Value = $check.Job.Percent
-        $wiz.CheckText.Text = "Prüfsumme wird berechnet: $($check.Job.Percent) %"
+        $wiz.CheckText.Text = (Get-ZtText 'check.running' $check.Job.Percent)
         return
     }
     $script:ZtWizTimer.Stop()
@@ -129,16 +128,16 @@ function Update-ZtWizardCheck {
     $known = if ($check.Job.Hash) { Find-ZtKnownIso $check.Job.Hash }
     if ($known) {
         $check.Status = 'ok'
-        $check.Text = "Original von Microsoft ($(@($known.release, $known.language | Where-Object { $_ }) -join ', '))"
+        $check.Text = (Get-ZtText 'check.original' (@($known.release, $known.language | Where-Object { $_ }) -join ', '))
         $wiz.CheckText.Text = "✓ $($check.Text)"
         Set-ZtTextColor $wiz.CheckText 'Ok'
     }
     else {
         $check.Status = 'unknown'
-        $check.Text = 'NICHT als Original bestätigt'
-        $reason = if ($check.Job.Error) { "Die Datei ließ sich nicht prüfen: $($check.Job.Error)" }
-        else { "Die Prüfsumme steht nicht in der Liste von Microsoft. Die ISO kann verändert, beschädigt oder eine andere Ausgabe sein.`nSHA256: $($check.Job.Hash)" }
-        $wiz.CheckText.Text = "⚠ Nicht als Original bestätigt. $reason"
+        $check.Text = (Get-ZtText 'check.notConfirmed')
+        $reason = if ($check.Job.Error) { (Get-ZtText 'check.unreadable' $check.Job.Error) }
+        else { (Get-ZtText 'check.unknown' $check.Job.Hash) }
+        $wiz.CheckText.Text = (Get-ZtText 'check.warning' $reason)
         Set-ZtTextColor $wiz.CheckText 'Error'
     }
     Write-Zt "ISO $($wiz.IsoBox.Text): $($check.Text), SHA256 $($check.Job.Hash) $($check.Job.Error)"
@@ -146,8 +145,8 @@ function Update-ZtWizardCheck {
 }
 
 function Confirm-ZtUnknownIso {
-    $text = "Diese ISO ist nicht als Original von Microsoft bestätigt.`n`nEine veränderte ISO kann Schadsoftware enthalten, die auf jedem damit installierten PC landet. Harmlos ist die Warnung bei ISOs aus dem Media Creation Tool, bei Insider- und Firmenversionen und bei älteren Ausgaben.`n`nTrotzdem mit dieser ISO weitermachen?"
-    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title 'Vorsicht, ISO nicht bestätigt' -Yes 'Trotzdem weitermachen' -Danger
+    $text = (Get-ZtText 'check.ask')
+    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title (Get-ZtText 'check.askTitle') -Yes (Get-ZtText 'check.askYes') -Danger
 }
 
 function Set-ZtWizardSettings {
@@ -158,7 +157,7 @@ function Set-ZtWizardSettings {
     foreach ($pair in @($wiz.EditionBox, $Settings.Edition), @($wiz.RegionBox, $Settings.Region)) {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
     }
-    $wiz.PresetHint.Text = 'Auswahl aus der geladenen Datei'
+    $wiz.PresetHint.Text = (Get-ZtText 'preset.file')
 }
 
 function Select-ZtWizardPreset {
@@ -175,17 +174,21 @@ function Set-ZtWizardPage {
     $wiz = $script:ZtWiz
     $script:ZtWizPage = $Page
     for ($i = 1; $i -le 6; $i++) { $wiz["Page$i"].Visibility = if ($i -eq $Page) { 'Visible' } else { 'Collapsed' } }
-    $wiz.StepText.Text = "Schritt $Page von 6"
-    $wiz.StepTitle.Text = $script:ZtWizardTitles[$Page - 1]
+    $wiz.StepText.Text = (Get-ZtText 'wizard.step' $Page)
+    $wiz.StepTitle.Text = Get-ZtText "wizard.title$Page"
     $wiz.ErrorText.Text = ''
     $wiz.BackButton.Visibility = if ($Page -eq 1) { 'Collapsed' } else { 'Visible' }
     $wiz.LoadButton.Visibility = if ($Page -eq 1) { 'Visible' } else { 'Collapsed' }
     $wiz.SaveButton.Visibility = if ($Page -eq 6) { 'Visible' } else { 'Collapsed' }
     $usb = [bool]$wiz.UsbRadio.IsChecked
-    $wiz.NextButton.Content = if ($Page -lt 6) { 'Weiter' } elseif ($usb) { 'Stick ergänzen' } elseif ($wiz.StickRadio.IsChecked) { 'Stick erstellen' } else { 'ISO erstellen' }
-    $wiz.ProgramHint.Text = if ($wiz.AskRadio.IsChecked) { 'Diese Programme sind am neuen PC vorausgewählt. Der Nutzer kann dort einzelne abwählen.' }
-    else { 'Diese Programme werden automatisch installiert.' }
+    $wiz.NextButton.Content = if ($Page -lt 6) { (Get-ZtText 'wizard.next') } elseif ($usb) { (Get-ZtText 'wizard.doUsb') } elseif ($wiz.StickRadio.IsChecked) { (Get-ZtText 'wizard.doStick') } else { (Get-ZtText 'wizard.doIso') }
+    $wiz.ProgramHint.Text = if ($wiz.AskRadio.IsChecked) { (Get-ZtText 'wizard.programsAsk') }
+    else { (Get-ZtText 'wizard.programsAuto') }
     if ($Page -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
+    # Erst leeren, damit die verlassene Liste wieder vollständig ist.
+    $wiz.SearchBox.Text = ''
+    $wiz.SearchPanel.Visibility = if ($Page -in 4, 5) { 'Visible' } else { 'Collapsed' }
+    $wiz.SearchBox.Tag = if ($Page -eq 5) { $wiz.ProgramList } else { $wiz.SettingsList }
     $wiz.PageScroll.ScrollToTop()
 }
 
@@ -211,15 +214,15 @@ function Get-ZtWizardSummary {
     $ids = Get-ZtWizardSelection
     $programs = @(Get-ZtActions | Where-Object { $_.id -like 'prog-*' -and $ids -contains $_.id } | ForEach-Object { $_.title })
     $lines = @(
-        $(if ($wiz.UsbRadio.IsChecked) { "Medium: $($wiz.DriveBox.SelectedItem.Content)" } else { "Vorlage: $($wiz.IsoBox.Text)`nPrüfung: $($script:ZtWizCheck.Text)" })
-        $(if ($wiz.StickRadio.IsChecked) { "Stick: $($wiz.StickBox.SelectedItem.Content), WIRD KOMPLETT GELÖSCHT" })
-        "Windows: $($wiz.EditionBox.SelectedItem.Content), $($wiz.RegionBox.SelectedItem.Content)"
-        $(if ($setup.Computer) { "PC-Name: $($setup.Computer)" } else { 'PC-Name: zufällig' })
-        $(if ($setup.AskUser) { 'Konto: wird am neuen PC gefragt' } else { "Konto: $($setup.User)" })
-        "Aufräumen und Einstellungen: $($ids.Count - $programs.Count) Aktionen"
-        $(if ($programs.Count) { "Programme: $($programs -join ', ')" } else { 'Programme: keine' })
+        $(if ($wiz.UsbRadio.IsChecked) { (Get-ZtText 'summary.usb' $wiz.DriveBox.SelectedItem.Content) } else { (Get-ZtText 'summary.iso' $wiz.IsoBox.Text $script:ZtWizCheck.Text) })
+        $(if ($wiz.StickRadio.IsChecked) { (Get-ZtText 'summary.stick' $wiz.StickBox.SelectedItem.Content) })
+        (Get-ZtText 'summary.windows' $wiz.EditionBox.SelectedItem.Content $wiz.RegionBox.SelectedItem.Content)
+        $(if ($setup.Computer) { (Get-ZtText 'summary.computer' $setup.Computer) } else { (Get-ZtText 'summary.computerRandom') })
+        $(if ($setup.AskUser) { (Get-ZtText 'summary.accountAsk') } else { (Get-ZtText 'summary.account' $setup.User) })
+        (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
+        $(if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') })
         ''
-        'Am neuen PC musst du nur noch vom Medium starten und die Partition wählen. Achtung: Dabei können Daten auf diesem PC gelöscht werden.'
+        (Get-ZtText 'summary.note')
     )
     return @($lines | Where-Object { $null -ne $_ }) -join "`n"
 }
@@ -229,22 +232,22 @@ function Test-ZtWizardPage {
     $wiz = $script:ZtWiz
     switch ($script:ZtWizPage) {
         1 {
-            if ($wiz.UsbRadio.IsChecked -and -not $wiz.DriveBox.SelectedItem) { throw 'Bitte zuerst einen Installationsstick auswählen.' }
+            if ($wiz.UsbRadio.IsChecked -and -not $wiz.DriveBox.SelectedItem) { throw (Get-ZtText 'wizard.needDrive') }
             if ($wiz.UsbRadio.IsChecked) { return }
-            if (-not $wiz.IsoBox.Text) { throw 'Bitte zuerst eine Windows-11-ISO auswählen.' }
+            if (-not $wiz.IsoBox.Text) { throw (Get-ZtText 'wizard.needIso') }
             switch ($script:ZtWizCheck.Status) {
-                'running' { throw 'Die ISO wird noch geprüft. Bitte einen Moment warten.' }
+                'running' { throw (Get-ZtText 'wizard.checking') }
                 'unknown' {
-                    if (-not (Confirm-ZtUnknownIso)) { throw 'Bitte eine Original-ISO wählen oder bei Microsoft herunterladen.' }
+                    if (-not (Confirm-ZtUnknownIso)) { throw (Get-ZtText 'wizard.needOriginal') }
                     $script:ZtWizCheck.Status = 'accepted'
                 }
             }
-            if ($wiz.StickRadio.IsChecked -and -not $wiz.StickBox.SelectedItem) { throw 'Bitte einen USB-Stick auswählen.' }
+            if ($wiz.StickRadio.IsChecked -and -not $wiz.StickBox.SelectedItem) { throw (Get-ZtText 'wizard.needStick') }
         }
         2 { Assert-ZtComputerName $wiz.ComputerBox.Text.Trim() }
         3 {
             $setup = Get-ZtWizardSetup
-            if (-not $setup.AskUser -and $setup.User -eq $script:ZtSetupAccount) { throw "Der Name $($script:ZtSetupAccount) ist für die Einrichtung reserviert." }
+            if (-not $setup.AskUser -and $setup.User -eq $script:ZtSetupAccount) { throw (Get-ZtText 'wizard.nameReserved' $script:ZtSetupAccount) }
             Assert-ZtSetup $setup
         }
     }
@@ -252,8 +255,8 @@ function Test-ZtWizardPage {
 
 function Confirm-ZtErase {
     param([string]$Title)
-    $text = "ALLE Daten auf diesem Stick werden gelöscht:`n`n$Title`n`nDas lässt sich nicht rückgängig machen. Fortfahren?"
-    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title 'Stick löschen' -Yes 'Stick löschen' -Danger
+    $text = (Get-ZtText 'wizard.eraseAsk' $Title)
+    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title (Get-ZtText 'wizard.erase') -Yes (Get-ZtText 'wizard.erase') -Danger
 }
 
 function Step-ZtWizard {
@@ -275,8 +278,8 @@ function Step-ZtWizard {
     }
     else {
         $dialog = New-Object Microsoft.Win32.SaveFileDialog
-        $dialog.Title = 'Neue ISO speichern'
-        $dialog.Filter = 'ISO-Datei (*.iso)|*.iso'
+        $dialog.Title = (Get-ZtText 'wizard.isoSave')
+        $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
         $dialog.FileName = 'ZeroTouchWin.iso'
         if (-not $dialog.ShowDialog($wiz.Window)) { return }
         $mode = 'iso'
@@ -303,7 +306,7 @@ function Import-ZtWizardChoices {
     $file = Join-Path $script:ZtDataDir 'assistent.json'
     if (-not (Test-Path -LiteralPath $file)) { return }
     try { $saved = Read-ZtJson $file }
-    catch { Write-Zt "Gespeicherte Auswahl ist unlesbar und wird ignoriert: $($_.Exception.Message)" -Level warn; return }
+    catch { Write-Zt (Get-ZtText 'wizard.savedBad' $_.Exception.Message) -Level warn; return }
     $wiz = $script:ZtWiz
     $wiz.FixedRadio.IsChecked = -not $saved.askUser
     $wiz.AskRadio.IsChecked = [bool]$saved.askUser
@@ -313,5 +316,5 @@ function Import-ZtWizardChoices {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
     }
     foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
-    $wiz.PresetHint.Text = 'Deine Auswahl vom letzten Mal'
+    $wiz.PresetHint.Text = (Get-ZtText 'preset.last')
 }

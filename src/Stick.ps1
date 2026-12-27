@@ -29,7 +29,7 @@ function Get-ZtSticks {
 function Get-ZtStick {
     param([string]$Key)
     $stick = @(Get-ZtSticks | Where-Object { $_.Key -eq $Key })
-    if (-not $Key -or $stick.Count -ne 1) { throw 'Der gewählte Stick ist nicht mehr da oder wurde getauscht. Es wurde nichts gelöscht.' }
+    if (-not $Key -or $stick.Count -ne 1) { throw (Get-ZtText 'stick.gone') }
     return $stick[0]
 }
 
@@ -42,13 +42,13 @@ function Invoke-ZtStickCopy {
     while (-not $process.WaitForExit(1000)) {
         if ($script:ZtSync -and $script:ZtSync.Cancel) {
             try { $process.Kill() } catch { Write-Zt $_.Exception.Message -Level warn }
-            throw 'Abgebrochen. Der Stick ist unvollständig und muss neu erstellt werden.'
+            throw (Get-ZtText 'stick.cancelledPartial')
         }
         $info = New-Object IO.DriveInfo $Drive
         $percent = [math]::Min(99, [int](100 * ($info.TotalSize - $info.TotalFreeSpace) / $Total))
         if ($percent -ge $last + 5) {
             $last = $percent
-            Write-Zt "Schreibe auf den Stick: $percent %" -Percent (10 + [int](0.85 * $percent))
+            Write-Zt (Get-ZtText 'stick.progress' $percent) -Percent (10 + [int](0.85 * $percent))
         }
     }
     return $process.ExitCode
@@ -77,7 +77,7 @@ function Initialize-ZtStick {
         if ($letter -and (Test-Path -LiteralPath "${letter}:\")) { return [string]$letter }
         Start-Sleep -Milliseconds 500
     }
-    throw 'Der Stick hat keinen Laufwerksbuchstaben bekommen.'
+    throw (Get-ZtText 'stick.noLetter')
 }
 
 function New-ZtStick {
@@ -87,7 +87,7 @@ function New-ZtStick {
     $mounted = $false
     try {
         # Alles, was scheitern kann, kommt vor dem Löschen.
-        Write-Zt 'Prüfe ISO und Stick ...' -Percent 2
+        Write-Zt (Get-ZtText 'stick.check') -Percent 2
         $mounted = $true
         $from = "$(Mount-ZtIso $Source):"
         $media = Get-ZtMediaInfo "$from\"
@@ -95,39 +95,39 @@ function New-ZtStick {
         $files = @(Get-ChildItem -LiteralPath "$from\" -Recurse -File -Force -ErrorAction Stop)
         $wim = $files | Where-Object { $_.FullName -eq "$from\sources\install.wim" -and $_.Length -gt $script:ZtWimLimit }
         $tooBig = @($files | Where-Object { $_.Length -gt $script:ZtWimLimit -and (-not $wim -or $_.FullName -ne $wim.FullName) })
-        if ($tooBig.Count) { throw "Diese Datei ist zu groß für den Stick: $($tooBig[0].Name). Bitte die ISO direkt von Microsoft verwenden." }
+        if ($tooBig.Count) { throw (Get-ZtText 'stick.bigFile' ($tooBig[0].Name)) }
 
         $stick = Get-ZtStick $StickKey
-        if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + 20MB) { throw "Der Stick ist zu klein: nötig sind etwa $([math]::Ceiling(1.03 * $size / 1GB)) GB. Es wurde nichts gelöscht." }
+        if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + 20MB) { throw (Get-ZtText 'stick.tooSmall' ([math]::Ceiling(1.03 * $size / 1GB))) }
         $letters = @(Get-Partition -DiskNumber $stick.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | ForEach-Object { "$($_.DriveLetter):" })
         foreach ($path in $Source, $script:ZtRoot, $script:ZtDataDir) {
-            if ($letters -contains (Split-Path $path -Qualifier)) { throw 'Die ISO oder ZeroTouchWin liegt selbst auf diesem Stick. Bitte zuerst auf den PC kopieren. Es wurde nichts gelöscht.' }
+            if ($letters -contains (Split-Path $path -Qualifier)) { throw (Get-ZtText 'stick.sourceOnStick') }
         }
-        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw 'Abgebrochen. Es wurde nichts gelöscht.' }
+        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'stick.cancelled') }
 
-        Write-Zt "Lösche und formatiere $($stick.Title) ..." -Percent 5
+        Write-Zt (Get-ZtText 'stick.format' $stick.Title) -Percent 5
         $to = "$(Initialize-ZtStick -Number $stick.Number):"
 
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $arguments = "`"$from\.`" `"$to\.`" /E /A-:R /R:2 /W:2 /NFL /NDL /NJH /NJS /NP"
         if ($wim) { $arguments += " /XF `"$($wim.FullName)`"" }
         $code = Invoke-ZtStickCopy -File "$env:SystemRoot\System32\robocopy.exe" -Arguments $arguments -Drive "$to\" -Total $size
-        if ($code -ge 8) { throw "Kopieren auf den Stick fehlgeschlagen (robocopy $code)." }
+        if ($code -ge 8) { throw (Get-ZtText 'stick.copyFailed' $code) }
         if ($wim) {
             $arguments = "/English /Split-Image /ImageFile:`"$($wim.FullName)`" /SWMFile:`"$to\sources\install.swm`" /FileSize:$($script:ZtSplitMB) /CheckIntegrity"
             $code = Invoke-ZtStickCopy -File "$env:SystemRoot\System32\dism.exe" -Arguments $arguments -Drive "$to\" -Total $size
-            if ($code -ne 0) { throw "Das Windows-Abbild ließ sich nicht auf den Stick schreiben (DISM $code)." }
+            if ($code -ne 0) { throw (Get-ZtText 'stick.dismFailed' $code) }
         }
 
-        Write-Zt 'Prüfe den Stick ...' -Percent 96
+        Write-Zt (Get-ZtText 'stick.verify') -Percent 96
         foreach ($file in $files) {
             if ($wim -and $file.FullName -eq $wim.FullName) { continue }
             $copy = Get-Item -LiteralPath "$to$($file.FullName.Substring($from.Length))" -Force -ErrorAction Stop
-            if ($copy.Length -ne $file.Length) { throw "Datei auf dem Stick ist unvollständig: $($file.Name)" }
+            if ($copy.Length -ne $file.Length) { throw (Get-ZtText 'stick.incomplete' $file.Name) }
         }
         Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds
         Write-VolumeCache -DriveLetter $to[0] -ErrorAction Stop
-        Write-Zt "Stick ist fertig ($to). Bitte zuerst sicher auswerfen. Dann den PC im UEFI-Modus davon starten." -Level ok -Percent 100
+        Write-Zt (Get-ZtText 'stick.done' $to) -Level ok -Percent 100
     }
     finally {
         if ($mounted) { $null = Dismount-DiskImage -ImagePath $Source -ErrorAction SilentlyContinue }

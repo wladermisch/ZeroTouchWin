@@ -1,11 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "actions": [
     {
       "id": "app-werbung",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Werbe-Apps und Spiele von Drittanbietern",
-      "description": "TikTok, Instagram, Facebook, Candy Crush, Disney+, Netflix, Prime Video, LinkedIn und Ähnliches.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -68,9 +66,7 @@
     },
     {
       "id": "app-bing",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Nachrichten und Wetter",
-      "description": "Microsoft News und MSN Wetter.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -85,9 +81,7 @@
     },
     {
       "id": "app-solitaire",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Solitaire Collection",
-      "description": "Kartenspiele mit Werbung.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -98,9 +92,7 @@
     },
     {
       "id": "app-clipchamp",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Clipchamp",
-      "description": "Videoeditor von Microsoft.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -111,9 +103,7 @@
     },
     {
       "id": "app-feedback",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Feedback-Hub und Tipps",
-      "description": "Feedback-Hub und die App „Erste Schritte“.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -128,9 +118,7 @@
     },
     {
       "id": "app-copilot",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Copilot-App",
-      "description": "Entfernt die Store-Version der Copilot-App.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -141,9 +129,7 @@
     },
     {
       "id": "app-office",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Microsoft-365-Startseite",
-      "description": "Entfernt die App „Microsoft 365 Copilot“ (früher Office-Hub). Ein installiertes Word oder Excel bleibt unberührt.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -154,9 +140,7 @@
     },
     {
       "id": "app-teams",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Teams",
-      "description": "Vorinstalliertes Microsoft Teams. Nicht wählen, wenn Teams genutzt wird.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -171,9 +155,7 @@
     },
     {
       "id": "app-powerautomate",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Power Automate und Dev Home",
-      "description": "Automatisierung und Entwickler-Startseite.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -188,9 +170,7 @@
     },
     {
       "id": "app-family",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Microsoft Family",
-      "description": "Entfernt nur die App. Nicht wählen, wenn Kinderkonten verwaltet werden.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -201,9 +181,7 @@
     },
     {
       "id": "app-outlook",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Neues Outlook",
-      "description": "Vorinstallierte Mail-App. Nicht wählen, wenn sie für E-Mails genutzt wird.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -214,9 +192,7 @@
     },
     {
       "id": "app-xbox",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Xbox-App",
-      "description": "Entfernt nur die Xbox-App. Anmeldedienste und Game Bar bleiben, damit Spiele weiter laufen.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -227,9 +203,7 @@
     },
     {
       "id": "app-phonelink",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "Smartphone-Link",
-      "description": "Verbindung zwischen Handy und PC.",
+      "category": "apps",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -240,9 +214,7 @@
     },
     {
       "id": "app-onedrive",
-      "category": "Vorinstallierte Apps entfernen",
-      "title": "OneDrive",
-      "description": "Deinstalliert OneDrive. Ist schon ein Konto verbunden, bleibt es zum Schutz deiner Dateien erhalten.",
+      "category": "apps",
       "source": "WinUtil",
       "steps": [
         {
@@ -252,9 +224,7 @@
     },
     {
       "id": "priv-vorschlaege",
-      "category": "Werbung und Datenschutz",
-      "title": "Werbung und Vorschläge in Windows abschalten",
-      "description": "Keine Vorschläge in Startmenü, Einstellungen, Explorer und Sperrbildschirm, keine automatisch installierten Werbe-Apps.",
+      "category": "privacy",
       "source": "Win11Debloat, WinUtil",
       "steps": [
         {
@@ -401,9 +371,7 @@
     },
     {
       "id": "priv-telemetrie",
-      "category": "Werbung und Datenschutz",
-      "title": "Diagnosedaten auf das Minimum reduzieren",
-      "description": "Werbe-ID, personalisierte Angebote, Feedback-Abfragen und Aktivitätsverlauf aus. Home und Pro senden weiterhin die erforderlichen Diagnosedaten.",
+      "category": "privacy",
       "source": "Win11Debloat, WinUtil",
       "steps": [
         {
@@ -466,9 +434,7 @@
     },
     {
       "id": "priv-telemetriedienst",
-      "category": "Werbung und Datenschutz",
-      "title": "Telemetrie-Dienst abschalten",
-      "description": "Deaktiviert den Dienst DiagTrack und zwei Aufgaben des Programms zur Benutzerfreundlichkeit.",
+      "category": "privacy",
       "source": "Win11Debloat, WinUtil",
       "steps": [
         {
@@ -490,9 +456,7 @@
     },
     {
       "id": "priv-bing",
-      "category": "Werbung und Datenschutz",
-      "title": "Bing-Suche im Startmenü abschalten",
-      "description": "Die Suche zeigt nur noch lokale Ergebnisse.",
+      "category": "privacy",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -506,9 +470,7 @@
     },
     {
       "id": "priv-recall",
-      "category": "Werbung und Datenschutz",
-      "title": "Recall abschalten",
-      "description": "Windows speichert keine Bildschirm-Schnappschüsse. Wirkt nur auf Copilot+-PCs.",
+      "category": "privacy",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -529,9 +491,7 @@
     },
     {
       "id": "priv-uebermittlung",
-      "category": "Werbung und Datenschutz",
-      "title": "Updates nicht an andere PCs verteilen",
-      "description": "Updates kommen weiterhin direkt von Microsoft, aber der PC lädt sie nicht mehr für andere hoch.",
+      "category": "privacy",
       "source": "WinUtil",
       "steps": [
         {
@@ -545,9 +505,7 @@
     },
     {
       "id": "priv-wpbt",
-      "category": "Werbung und Datenschutz",
-      "title": "Hersteller-Software aus dem BIOS blockieren",
-      "description": "Verhindert, dass das Mainboard beim Start selbst Programme installiert (WPBT). Kann Diebstahlschutz-Software von Notebooks betreffen.",
+      "category": "privacy",
       "source": "WinUtil",
       "steps": [
         {
@@ -561,9 +519,7 @@
     },
     {
       "id": "priv-edge",
-      "category": "Werbung und Datenschutz",
-      "title": "Werbung in Edge abschalten",
-      "description": "Kein MSN-Feed, keine Einkaufshilfe, keine Rewards. Edge zeigt danach „Von Ihrer Organisation verwaltet“ an.",
+      "category": "privacy",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -612,9 +568,7 @@
     },
     {
       "id": "priv-standort",
-      "category": "Werbung und Datenschutz",
-      "title": "Standort abschalten",
-      "description": "Wetter, Karten und automatische Zeitzone kennen den Standort nicht mehr. In den Einstellungen wieder einschaltbar.",
+      "category": "privacy",
       "source": "WinUtil",
       "steps": [
         {
@@ -628,9 +582,7 @@
     },
     {
       "id": "priv-storesuche",
-      "category": "Werbung und Datenschutz",
-      "title": "Store-Vorschläge in der Suche abschalten",
-      "description": "Die Windows-Suche schlägt keine Apps aus dem Microsoft Store mehr vor.",
+      "category": "privacy",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -644,9 +596,7 @@
     },
     {
       "id": "priv-geraeteapps",
-      "category": "Werbung und Datenschutz",
-      "title": "Begleit-Apps von Geräten blockieren",
-      "description": "Beim Anstecken von Monitor, Maus und Co. kommt keine Hersteller-App ungefragt dazu. Treiber sind nicht betroffen.",
+      "category": "privacy",
       "source": "WinUtil",
       "steps": [
         {
@@ -660,9 +610,7 @@
     },
     {
       "id": "ui-dateiendungen",
-      "category": "Oberfläche und Bedienung",
-      "title": "Dateiendungen anzeigen",
-      "description": "Hilft, gefährliche Anhänge wie „Rechnung.pdf.exe“ zu erkennen.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -676,9 +624,7 @@
     },
     {
       "id": "ui-dieserpc",
-      "category": "Oberfläche und Bedienung",
-      "title": "Explorer mit „Dieser PC“ öffnen",
-      "description": "Statt der Startseite mit zuletzt verwendeten Dateien.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -692,9 +638,7 @@
     },
     {
       "id": "ui-taskende",
-      "category": "Oberfläche und Bedienung",
-      "title": "„Task beenden“ in der Taskleiste",
-      "description": "Hängende Programme per Rechtsklick beenden.",
+      "category": "interface",
       "source": "Win11Debloat, WinUtil",
       "steps": [
         {
@@ -708,9 +652,7 @@
     },
     {
       "id": "ui-widgets",
-      "category": "Oberfläche und Bedienung",
-      "title": "Widgets abschalten",
-      "description": "Entfernt das Nachrichten- und Wetterfeld aus der Taskleiste.",
+      "category": "interface",
       "source": "Microsoft-Richtlinie",
       "steps": [
         {
@@ -724,9 +666,7 @@
     },
     {
       "id": "ui-suche",
-      "category": "Oberfläche und Bedienung",
-      "title": "Suche als Symbol",
-      "description": "Verkleinert das Suchfeld in der Taskleiste zu einem Symbol.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -740,9 +680,7 @@
     },
     {
       "id": "ui-taskansicht",
-      "category": "Oberfläche und Bedienung",
-      "title": "Taskansicht-Knopf ausblenden",
-      "description": "Win+Tab funktioniert weiterhin.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -756,9 +694,7 @@
     },
     {
       "id": "ui-dunkel",
-      "category": "Oberfläche und Bedienung",
-      "title": "Dunkles Design",
-      "description": "Windows und Apps im dunklen Modus.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -779,9 +715,7 @@
     },
     {
       "id": "ui-links",
-      "category": "Oberfläche und Bedienung",
-      "title": "Taskleiste linksbündig",
-      "description": "Startknopf links wie bei Windows 10.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -795,9 +729,7 @@
     },
     {
       "id": "ui-kontextmenue",
-      "category": "Oberfläche und Bedienung",
-      "title": "Klassisches Kontextmenü",
-      "description": "Zeigt beim Rechtsklick sofort alle Einträge.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -811,9 +743,7 @@
     },
     {
       "id": "ui-maus",
-      "category": "Oberfläche und Bedienung",
-      "title": "Mausbeschleunigung aus",
-      "description": "Für Spiele beliebt, im Alltag Geschmackssache.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -841,9 +771,7 @@
     },
     {
       "id": "ui-einrastfunktion",
-      "category": "Oberfläche und Bedienung",
-      "title": "Einrastfunktion-Tastenkürzel aus",
-      "description": "Keine Abfrage mehr nach fünfmal Umschalt. Nicht wählen, wenn die Bedienungshilfe gebraucht wird.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -857,9 +785,7 @@
     },
     {
       "id": "ui-spotlight",
-      "category": "Oberfläche und Bedienung",
-      "title": "Windows-Blickpunkt abschalten",
-      "description": "Normales Hintergrundbild statt wechselnder Bilder mit Werbung, auf Desktop und Sperrbildschirm.",
+      "category": "interface",
       "source": "Win11Debloat",
       "steps": [
         {
@@ -890,9 +816,7 @@
     },
     {
       "id": "ui-versteckt",
-      "category": "Oberfläche und Bedienung",
-      "title": "Versteckte Dateien anzeigen",
-      "description": "Eher für Fortgeschrittene. Geschützte Systemdateien bleiben ausgeblendet.",
+      "category": "interface",
       "source": "WinUtil",
       "steps": [
         {
@@ -906,9 +830,7 @@
     },
     {
       "id": "sys-spielmodus",
-      "category": "System",
-      "title": "Spielmodus einschalten",
-      "description": "Windows bevorzugt Spiele, während sie laufen.",
+      "category": "system",
       "source": "WinUtil",
       "steps": [
         {
@@ -929,9 +851,7 @@
     },
     {
       "id": "sys-langepfade",
-      "category": "System",
-      "title": "Lange Dateipfade erlauben",
-      "description": "Programme dürfen Pfade mit mehr als 260 Zeichen nutzen.",
+      "category": "system",
       "source": "WinUtil",
       "steps": [
         {
@@ -945,9 +865,7 @@
     },
     {
       "id": "sys-ruhezustand",
-      "category": "System",
-      "title": "Ruhezustand abschalten",
-      "description": "Spart mehrere GB und schaltet den Schnellstart ab. Geräte mit Akku werden übersprungen, dort schützt er vor Datenverlust.",
+      "category": "system",
       "source": "WinUtil",
       "steps": [
         {
@@ -957,9 +875,7 @@
     },
     {
       "id": "sys-dienste",
-      "category": "System",
-      "title": "Unwichtige Dienste nur bei Bedarf starten",
-      "description": "Stellt Kartendienst und Speicherdienst von automatisch auf manuell.",
+      "category": "system",
       "source": "WinUtil",
       "steps": [
         {
@@ -976,9 +892,7 @@
     },
     {
       "id": "sys-temp",
-      "category": "System",
-      "title": "Temporäre Dateien löschen",
-      "description": "Leert die Temp-Ordner. Dateien der letzten 24 Stunden und Dateien in Benutzung bleiben.",
+      "category": "system",
       "source": "WinUtil",
       "steps": [
         {
@@ -988,10 +902,9 @@
     },
     {
       "id": "prog-firefox",
-      "category": "Programme installieren",
-      "title": "Firefox",
-      "description": "Browser. Installation über winget.",
-      "source": "WinUtil",
+      "category": "browsers",
+      "name": "Firefox",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1001,10 +914,9 @@
     },
     {
       "id": "prog-chrome",
-      "category": "Programme installieren",
-      "title": "Google Chrome",
-      "description": "Browser. Installation über winget.",
-      "source": "WinUtil",
+      "category": "browsers",
+      "name": "Google Chrome",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1014,10 +926,9 @@
     },
     {
       "id": "prog-brave",
-      "category": "Programme installieren",
-      "title": "Brave",
-      "description": "Browser. Installation über winget.",
-      "source": "WinUtil",
+      "category": "browsers",
+      "name": "Brave",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1026,63 +937,142 @@
       ]
     },
     {
-      "id": "prog-7zip",
-      "category": "Programme installieren",
-      "title": "7-Zip",
-      "description": "Archive packen und entpacken. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-opera",
+      "category": "browsers",
+      "name": "Opera",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "7zip.7zip"
+          "id": "Opera.Opera"
         }
       ]
     },
     {
-      "id": "prog-vlc",
-      "category": "Programme installieren",
-      "title": "VLC",
-      "description": "Medienplayer. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-vivaldi",
+      "category": "browsers",
+      "name": "Vivaldi",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "VideoLAN.VLC"
+          "id": "Vivaldi.Vivaldi"
         }
       ]
     },
     {
-      "id": "prog-libreoffice",
-      "category": "Programme installieren",
-      "title": "LibreOffice",
-      "description": "Büropaket. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-librewolf",
+      "category": "browsers",
+      "name": "LibreWolf",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "TheDocumentFoundation.LibreOffice"
+          "id": "LibreWolf.LibreWolf"
         }
       ]
     },
     {
-      "id": "prog-acrobat",
-      "category": "Programme installieren",
-      "title": "Adobe Acrobat Reader",
-      "description": "PDF-Reader. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-zen",
+      "category": "browsers",
+      "name": "Zen Browser",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "Adobe.Acrobat.Reader.64-bit"
+          "id": "Zen-Team.Zen-Browser"
+        }
+      ]
+    },
+    {
+      "id": "prog-discord",
+      "category": "chat",
+      "name": "Discord",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Discord.Discord"
+        }
+      ]
+    },
+    {
+      "id": "prog-signal",
+      "category": "chat",
+      "name": "Signal",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "OpenWhisperSystems.Signal"
+        }
+      ]
+    },
+    {
+      "id": "prog-telegram",
+      "category": "chat",
+      "name": "Telegram",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Telegram.TelegramDesktop"
+        }
+      ]
+    },
+    {
+      "id": "prog-zoom",
+      "category": "chat",
+      "name": "Zoom",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Zoom.Zoom"
+        }
+      ]
+    },
+    {
+      "id": "prog-teams",
+      "category": "chat",
+      "name": "Microsoft Teams",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Microsoft.Teams"
+        }
+      ]
+    },
+    {
+      "id": "prog-slack",
+      "category": "chat",
+      "name": "Slack",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "SlackTechnologies.Slack"
+        }
+      ]
+    },
+    {
+      "id": "prog-teamspeak",
+      "category": "chat",
+      "name": "TeamSpeak 3",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "TeamSpeakSystems.TeamSpeakClient"
         }
       ]
     },
     {
       "id": "prog-thunderbird",
-      "category": "Programme installieren",
-      "title": "Thunderbird",
-      "description": "E-Mail. Installation über winget.",
-      "source": "WinUtil",
+      "category": "chat",
+      "name": "Thunderbird",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1091,24 +1081,358 @@
       ]
     },
     {
-      "id": "prog-notepadpp",
-      "category": "Programme installieren",
-      "title": "Notepad++",
-      "description": "Texteditor. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-vlc",
+      "category": "media",
+      "name": "VLC",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "Notepad++.Notepad++"
+          "id": "VideoLAN.VLC"
+        }
+      ]
+    },
+    {
+      "id": "prog-mpchc",
+      "category": "media",
+      "name": "MPC-HC",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "clsid2.mpc-hc"
+        }
+      ]
+    },
+    {
+      "id": "prog-klite",
+      "category": "media",
+      "name": "K-Lite Codec Pack",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "CodecGuide.K-LiteCodecPack.Standard"
+        }
+      ]
+    },
+    {
+      "id": "prog-foobar",
+      "category": "media",
+      "name": "foobar2000",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "PeterPawlowski.foobar2000"
+        }
+      ]
+    },
+    {
+      "id": "prog-aimp",
+      "category": "media",
+      "name": "AIMP",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "AIMP.AIMP"
+        }
+      ]
+    },
+    {
+      "id": "prog-itunes",
+      "category": "media",
+      "name": "iTunes",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Apple.iTunes"
+        }
+      ]
+    },
+    {
+      "id": "prog-audacity",
+      "category": "media",
+      "name": "Audacity",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Audacity.Audacity"
+        }
+      ]
+    },
+    {
+      "id": "prog-handbrake",
+      "category": "media",
+      "name": "HandBrake",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "HandBrake.HandBrake"
+        }
+      ]
+    },
+    {
+      "id": "prog-obs",
+      "category": "media",
+      "name": "OBS Studio",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "OBSProject.OBSStudio"
+        }
+      ]
+    },
+    {
+      "id": "prog-shotcut",
+      "category": "media",
+      "name": "Shotcut",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Meltytech.Shotcut"
+        }
+      ]
+    },
+    {
+      "id": "prog-paintnet",
+      "category": "images",
+      "name": "Paint.NET",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "dotPDN.PaintDotNet"
+        }
+      ]
+    },
+    {
+      "id": "prog-gimp",
+      "category": "images",
+      "name": "GIMP",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "GIMP.GIMP.3"
+        }
+      ]
+    },
+    {
+      "id": "prog-krita",
+      "category": "images",
+      "name": "Krita",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "KDE.Krita"
+        }
+      ]
+    },
+    {
+      "id": "prog-inkscape",
+      "category": "images",
+      "name": "Inkscape",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Inkscape.Inkscape"
+        }
+      ]
+    },
+    {
+      "id": "prog-blender",
+      "category": "images",
+      "name": "Blender",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "BlenderFoundation.Blender"
+        }
+      ]
+    },
+    {
+      "id": "prog-irfanview",
+      "category": "images",
+      "name": "IrfanView",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "IrfanSkiljan.IrfanView"
+        }
+      ]
+    },
+    {
+      "id": "prog-xnview",
+      "category": "images",
+      "name": "XnView MP",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "XnSoft.XnViewMP"
+        }
+      ]
+    },
+    {
+      "id": "prog-sharex",
+      "category": "images",
+      "name": "ShareX",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "ShareX.ShareX"
+        }
+      ]
+    },
+    {
+      "id": "prog-greenshot",
+      "category": "images",
+      "name": "Greenshot",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Greenshot.Greenshot"
+        }
+      ]
+    },
+    {
+      "id": "prog-libreoffice",
+      "category": "documents",
+      "name": "LibreOffice",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "TheDocumentFoundation.LibreOffice"
+        }
+      ]
+    },
+    {
+      "id": "prog-onlyoffice",
+      "category": "documents",
+      "name": "ONLYOFFICE",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "ONLYOFFICE.DesktopEditors"
+        }
+      ]
+    },
+    {
+      "id": "prog-acrobat",
+      "category": "documents",
+      "name": "Adobe Acrobat Reader",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Adobe.Acrobat.Reader.64-bit"
+        }
+      ]
+    },
+    {
+      "id": "prog-foxit",
+      "category": "documents",
+      "name": "Foxit PDF Reader",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Foxit.FoxitReader"
+        }
+      ]
+    },
+    {
+      "id": "prog-sumatra",
+      "category": "documents",
+      "name": "SumatraPDF",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "SumatraPDF.SumatraPDF"
+        }
+      ]
+    },
+    {
+      "id": "prog-pdf24",
+      "category": "documents",
+      "name": "PDF24 Creator",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "geeksoftwareGmbH.PDF24Creator"
+        }
+      ]
+    },
+    {
+      "id": "prog-calibre",
+      "category": "documents",
+      "name": "calibre",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "calibre.calibre"
+        }
+      ]
+    },
+    {
+      "id": "prog-obsidian",
+      "category": "documents",
+      "name": "Obsidian",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Obsidian.Obsidian"
+        }
+      ]
+    },
+    {
+      "id": "prog-notion",
+      "category": "documents",
+      "name": "Notion",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Notion.Notion"
+        }
+      ]
+    },
+    {
+      "id": "prog-evernote",
+      "category": "documents",
+      "name": "Evernote",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Evernote.Evernote"
         }
       ]
     },
     {
       "id": "prog-bitwarden",
-      "category": "Programme installieren",
-      "title": "Bitwarden",
-      "description": "Passwortmanager. Installation über winget.",
-      "source": "WinUtil",
+      "category": "security",
+      "name": "Bitwarden",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1117,11 +1441,365 @@
       ]
     },
     {
+      "id": "prog-keepassxc",
+      "category": "security",
+      "name": "KeePassXC",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "KeePassXCTeam.KeePassXC"
+        }
+      ]
+    },
+    {
+      "id": "prog-keepass",
+      "category": "security",
+      "name": "KeePass 2",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "DominikReichl.KeePass"
+        }
+      ]
+    },
+    {
+      "id": "prog-veracrypt",
+      "category": "security",
+      "name": "VeraCrypt",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "IDRIX.VeraCrypt"
+        }
+      ]
+    },
+    {
+      "id": "prog-cryptomator",
+      "category": "security",
+      "name": "Cryptomator",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Cryptomator.Cryptomator"
+        }
+      ]
+    },
+    {
+      "id": "prog-protonvpn",
+      "category": "security",
+      "name": "Proton VPN",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Proton.ProtonVPN"
+        }
+      ]
+    },
+    {
+      "id": "prog-wireguard",
+      "category": "security",
+      "name": "WireGuard",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "WireGuard.WireGuard"
+        }
+      ]
+    },
+    {
+      "id": "prog-tailscale",
+      "category": "security",
+      "name": "Tailscale",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Tailscale.Tailscale"
+        }
+      ]
+    },
+    {
+      "id": "prog-googledrive",
+      "category": "security",
+      "name": "Google Drive",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Google.GoogleDrive"
+        }
+      ]
+    },
+    {
+      "id": "prog-dropbox",
+      "category": "security",
+      "name": "Dropbox",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Dropbox.Dropbox"
+        }
+      ]
+    },
+    {
+      "id": "prog-nextcloud",
+      "category": "security",
+      "name": "Nextcloud",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Nextcloud.NextcloudDesktop"
+        }
+      ]
+    },
+    {
+      "id": "prog-7zip",
+      "category": "tools",
+      "name": "7-Zip",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "7zip.7zip"
+        }
+      ]
+    },
+    {
+      "id": "prog-winrar",
+      "category": "tools",
+      "name": "WinRAR",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "RARLab.WinRAR"
+        }
+      ]
+    },
+    {
+      "id": "prog-peazip",
+      "category": "tools",
+      "name": "PeaZip",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Giorgiotani.Peazip"
+        }
+      ]
+    },
+    {
+      "id": "prog-flowlauncher",
+      "category": "tools",
+      "name": "Flow Launcher + Everything",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "voidtools.Everything"
+        },
+        {
+          "type": "flowlauncher"
+        },
+        {
+          "type": "winget",
+          "id": "Flow-Launcher.Flow-Launcher"
+        }
+      ]
+    },
+    {
+      "id": "prog-everything",
+      "category": "tools",
+      "name": "Everything",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "voidtools.Everything"
+        }
+      ]
+    },
+    {
+      "id": "prog-powertoys",
+      "category": "tools",
+      "name": "Microsoft PowerToys",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Microsoft.PowerToys"
+        }
+      ]
+    },
+    {
+      "id": "prog-localsend",
+      "category": "tools",
+      "name": "LocalSend",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "LocalSend.LocalSend"
+        }
+      ]
+    },
+    {
+      "id": "prog-teracopy",
+      "category": "tools",
+      "name": "TeraCopy",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "CodeSector.TeraCopy"
+        }
+      ]
+    },
+    {
+      "id": "prog-windirstat",
+      "category": "tools",
+      "name": "WinDirStat",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "WinDirStat.WinDirStat"
+        }
+      ]
+    },
+    {
+      "id": "prog-treesize",
+      "category": "tools",
+      "name": "TreeSize Free",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "JAMSoftware.TreeSize.Free"
+        }
+      ]
+    },
+    {
+      "id": "prog-revo",
+      "category": "tools",
+      "name": "Revo Uninstaller",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "RevoUninstaller.RevoUninstaller"
+        }
+      ]
+    },
+    {
+      "id": "prog-qbittorrent",
+      "category": "tools",
+      "name": "qBittorrent",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "qBittorrent.qBittorrent"
+        }
+      ]
+    },
+    {
+      "id": "prog-teamviewer",
+      "category": "tools",
+      "name": "TeamViewer",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "TeamViewer.TeamViewer"
+        }
+      ]
+    },
+    {
+      "id": "prog-anydesk",
+      "category": "tools",
+      "name": "AnyDesk",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "AnyDesk.AnyDesk"
+        }
+      ]
+    },
+    {
+      "id": "prog-rufus",
+      "category": "tools",
+      "name": "Rufus",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Rufus.Rufus"
+        }
+      ]
+    },
+    {
+      "id": "prog-hwinfo",
+      "category": "tools",
+      "name": "HWiNFO",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "REALiX.HWiNFO"
+        }
+      ]
+    },
+    {
+      "id": "prog-cpuz",
+      "category": "tools",
+      "name": "CPU-Z",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "CPUID.CPU-Z"
+        }
+      ]
+    },
+    {
+      "id": "prog-gpuz",
+      "category": "tools",
+      "name": "GPU-Z",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "TechPowerUp.GPU-Z"
+        }
+      ]
+    },
+    {
+      "id": "prog-crystaldiskinfo",
+      "category": "tools",
+      "name": "CrystalDiskInfo",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "CrystalDewWorld.CrystalDiskInfo"
+        }
+      ]
+    },
+    {
       "id": "prog-steam",
-      "category": "Programme installieren",
-      "title": "Steam",
-      "description": "Spiele. Installation über winget.",
-      "source": "WinUtil",
+      "category": "games",
+      "name": "Steam",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
@@ -1130,15 +1808,238 @@
       ]
     },
     {
-      "id": "prog-discord",
-      "category": "Programme installieren",
-      "title": "Discord",
-      "description": "Sprach- und Textchat. Installation über winget.",
-      "source": "WinUtil",
+      "id": "prog-epic",
+      "category": "games",
+      "name": "Epic Games Launcher",
+      "source": "winget",
       "steps": [
         {
           "type": "winget",
-          "id": "Discord.Discord"
+          "id": "EpicGames.EpicGamesLauncher"
+        }
+      ]
+    },
+    {
+      "id": "prog-gog",
+      "category": "games",
+      "name": "GOG Galaxy",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "GOG.Galaxy"
+        }
+      ]
+    },
+    {
+      "id": "prog-ubisoft",
+      "category": "games",
+      "name": "Ubisoft Connect",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Ubisoft.Connect"
+        }
+      ]
+    },
+    {
+      "id": "prog-ea",
+      "category": "games",
+      "name": "EA app",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "ElectronicArts.EADesktop"
+        }
+      ]
+    },
+    {
+      "id": "prog-minecraft",
+      "category": "games",
+      "name": "Minecraft Launcher",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Mojang.MinecraftLauncher"
+        }
+      ]
+    },
+    {
+      "id": "prog-heroic",
+      "category": "games",
+      "name": "Heroic Games Launcher",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "HeroicGamesLauncher.HeroicGamesLauncher"
+        }
+      ]
+    },
+    {
+      "id": "prog-playnite",
+      "category": "games",
+      "name": "Playnite",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Playnite.Playnite"
+        }
+      ]
+    },
+    {
+      "id": "prog-notepadpp",
+      "category": "developer",
+      "name": "Notepad++",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Notepad++.Notepad++"
+        }
+      ]
+    },
+    {
+      "id": "prog-vscode",
+      "category": "developer",
+      "name": "Visual Studio Code",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Microsoft.VisualStudioCode"
+        }
+      ]
+    },
+    {
+      "id": "prog-git",
+      "category": "developer",
+      "name": "Git",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Git.Git"
+        }
+      ]
+    },
+    {
+      "id": "prog-python",
+      "category": "developer",
+      "name": "Python 3.14",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Python.Python.3.14"
+        }
+      ]
+    },
+    {
+      "id": "prog-nodejs",
+      "category": "developer",
+      "name": "Node.js LTS",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "OpenJS.NodeJS.LTS"
+        }
+      ]
+    },
+    {
+      "id": "prog-putty",
+      "category": "developer",
+      "name": "PuTTY",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "PuTTY.PuTTY"
+        }
+      ]
+    },
+    {
+      "id": "prog-winscp",
+      "category": "developer",
+      "name": "WinSCP",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "WinSCP.WinSCP"
+        }
+      ]
+    },
+    {
+      "id": "prog-winmerge",
+      "category": "developer",
+      "name": "WinMerge",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "WinMerge.WinMerge"
+        }
+      ]
+    },
+    {
+      "id": "prog-autohotkey",
+      "category": "developer",
+      "name": "AutoHotkey",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "AutoHotkey.AutoHotkey"
+        }
+      ]
+    },
+    {
+      "id": "prog-vcredist",
+      "category": "runtimes",
+      "name": "Visual C++ Runtime",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Microsoft.VCRedist.2015+.x64"
+        },
+        {
+          "type": "winget",
+          "id": "Microsoft.VCRedist.2015+.x86"
+        }
+      ]
+    },
+    {
+      "id": "prog-dotnet",
+      "category": "runtimes",
+      "name": ".NET Desktop Runtime 8 + 10",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Microsoft.DotNet.DesktopRuntime.8"
+        },
+        {
+          "type": "winget",
+          "id": "Microsoft.DotNet.DesktopRuntime.10"
+        }
+      ]
+    },
+    {
+      "id": "prog-java",
+      "category": "runtimes",
+      "name": "Java 25 (Temurin)",
+      "source": "winget",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "EclipseAdoptium.Temurin.25.JRE"
         }
       ]
     }

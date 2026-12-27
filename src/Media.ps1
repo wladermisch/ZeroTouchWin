@@ -3,21 +3,35 @@
 
 $script:ZtPayloadName = 'ZeroTouchWin'
 # Vorläufiges Konto, wenn der Name erst am neuen PC gefragt wird. Es wird danach gelöscht.
-$script:ZtSetupAccount = 'Einrichtung'
+$script:ZtSetupAccount = 'ZtSetup'
 $script:ZtAnswerBackup = 'autounattend.xml.vor-zerotouchwin'
 
 # Öffentliche Installationsschlüssel von Microsoft. Sie wählen nur die Edition aus und aktivieren nichts.
 $script:ZtEditions = [ordered]@{
-    auto = @{ Title = 'Automatisch (Lizenz im PC, sonst Nachfrage)'; Key = '' }
-    home = @{ Title = 'Windows 11 Home'; Key = 'YTMG3-N6DKC-DKB77-7M9GH-8HVX7' }
-    pro  = @{ Title = 'Windows 11 Pro'; Key = 'VK7JG-NPHTM-C97JM-9MPGT-3V66T' }
+    auto = @{ Key = '' }
+    home = @{ Key = 'YTMG3-N6DKC-DKB77-7M9GH-8HVX7' }
+    pro  = @{ Key = 'VK7JG-NPHTM-C97JM-9MPGT-3V66T' }
 }
 $script:ZtRegions = [ordered]@{
-    'de-DE' = @{ Title = 'Deutschland'; Keyboard = '0407:00000407'; TimeZone = 'W. Europe Standard Time' }
-    'de-AT' = @{ Title = 'Österreich'; Keyboard = '0c07:00000407'; TimeZone = 'W. Europe Standard Time' }
-    'de-CH' = @{ Title = 'Schweiz'; Keyboard = '0807:00000807'; TimeZone = 'W. Europe Standard Time' }
-    'en-GB' = @{ Title = 'Großbritannien'; Keyboard = '0809:00000809'; TimeZone = 'GMT Standard Time' }
-    'en-US' = @{ Title = 'USA (Ostküste)'; Keyboard = '0409:00000409'; TimeZone = 'Eastern Standard Time' }
+    'de-DE' = @{ Keyboard = '0407:00000407'; TimeZone = 'W. Europe Standard Time' }
+    'de-AT' = @{ Keyboard = '0c07:00000407'; TimeZone = 'W. Europe Standard Time' }
+    'de-CH' = @{ Keyboard = '0807:00000807'; TimeZone = 'W. Europe Standard Time' }
+    'en-GB' = @{ Keyboard = '0809:00000809'; TimeZone = 'GMT Standard Time' }
+    'en-US' = @{ Keyboard = '0409:00000409'; TimeZone = 'Eastern Standard Time' }
+}
+
+function Get-ZtEditionTitle {
+    param([string]$Key)
+    switch ($Key) { 'home' { 'Windows 11 Home' } 'pro' { 'Windows 11 Pro' } default { Get-ZtText 'edition.auto' } }
+}
+
+# Vorschlag passend zu diesem PC: gleiche Region, sonst gleiche Sprache, sonst USA.
+function Get-ZtDefaultRegion {
+    param([string]$Culture = [Globalization.CultureInfo]::CurrentCulture.Name)
+    if ($script:ZtRegions.Contains($Culture)) { return $Culture }
+    $same = @($script:ZtRegions.Keys | Where-Object { ($_ -split '-')[0] -eq ($Culture -split '-')[0] })
+    if ($same.Count) { return $same[0] }
+    return 'en-US'
 }
 
 # --- Eingaben prüfen --------------------------------------------------------
@@ -25,10 +39,10 @@ $script:ZtRegions = [ordered]@{
 function Assert-ZtUserName {
     param([string]$User)
     if ($user -ne $user.Trim() -or $user.Length -lt 1 -or $user.Length -gt 20 -or $user -match '[/\\\[\]:;|=,+*?<>"%@&]' -or $user.EndsWith('.')) {
-        throw 'Der Benutzername muss 1 bis 20 Zeichen haben und darf keine Sonderzeichen wie / \ : * ? " < > | % & enthalten.'
+        throw (Get-ZtText 'check.userChars')
     }
     if ($user -in 'Administrator', 'Gast', 'Guest', 'DefaultAccount', 'System', 'None', 'WDAGUtilityAccount', 'Network Service', 'Local Service') {
-        throw "Der Benutzername $user ist von Windows reserviert."
+        throw (Get-ZtText 'check.userReserved' $user)
     }
 }
 
@@ -36,7 +50,7 @@ function Assert-ZtComputerName {
     param([string]$Computer)
     if ($computer) {
         if ($computer -notmatch '^(?!-)[A-Za-z0-9-]{1,15}(?<!-)$' -or $computer -match '^\d+$') {
-            throw 'Der PC-Name darf höchstens 15 Buchstaben, Ziffern und Bindestriche haben und nicht nur aus Ziffern bestehen.'
+            throw (Get-ZtText 'check.computer')
         }
     }
 }
@@ -45,9 +59,9 @@ function Assert-ZtSetup {
     param([Parameter(Mandatory)]$Setup)
     Assert-ZtUserName $Setup.User
     Assert-ZtComputerName $Setup.Computer
-    if ($Setup.Computer -eq $Setup.User) { throw 'PC-Name und Benutzername müssen verschieden sein.' }
-    if (-not $script:ZtEditions.Contains([string]$Setup.Edition)) { throw "Unbekannte Edition: $($Setup.Edition)" }
-    if (-not $script:ZtRegions.Contains([string]$Setup.Region)) { throw "Unbekannte Region: $($Setup.Region)" }
+    if ($Setup.Computer -eq $Setup.User) { throw (Get-ZtText 'check.same') }
+    if (-not $script:ZtEditions.Contains([string]$Setup.Edition)) { throw (Get-ZtText 'check.edition' $Setup.Edition) }
+    if (-not $script:ZtRegions.Contains([string]$Setup.Region)) { throw (Get-ZtText 'check.region' $Setup.Region) }
 }
 
 # --- Installationsmedium erkennen -------------------------------------------
@@ -57,14 +71,14 @@ function Get-ZtMediaInfo {
     $image = 'install.wim', 'install.esd', 'install.swm' |
         ForEach-Object { Join-Path $Path "sources/$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $image -or -not (Test-Path -LiteralPath (Join-Path $Path 'sources/boot.wim'))) {
-        throw 'Hier liegt kein Windows-Installationsmedium. Bitte zuerst mit dem Media Creation Tool erstellen.'
+        throw (Get-ZtText 'media.none')
     }
     $arch = if (Test-Path -LiteralPath (Join-Path $Path 'efi/boot/bootx64.efi')) { 'amd64' }
     elseif (Test-Path -LiteralPath (Join-Path $Path 'efi/boot/bootaa64.efi')) { 'arm64' }
-    else { throw 'Die Architektur des Installationsmediums ist nicht erkennbar.' }
+    else { throw (Get-ZtText 'media.arch') }
 
     $first = Get-WindowsImage -ImagePath $image -Index 1 -ErrorAction Stop
-    if (([version]$first.Version).Build -lt 22000) { throw "Das ist kein Windows 11, sondern $($first.ImageName)." }
+    if (([version]$first.Version).Build -lt 22000) { throw (Get-ZtText 'media.notWin11' $first.ImageName) }
 
     # Ohne passende Sprache würde das Setup trotz Antwortdatei nachfragen.
     $language = ''
@@ -196,21 +210,21 @@ function Add-ZtToMedia {
     $media = Get-ZtMediaInfo $Path
     $xml = New-ZtAnswerFile -Setup $Setup -Media $media
     $null = [xml]$xml # Bricht ab, bevor eine kaputte Datei auf dem Medium landet.
-    Write-Zt "Gefunden: $($media.Name), Version $($media.Version), $($media.Architecture)"
+    Write-Zt (Get-ZtText 'media.found' $media.Name $media.Version $media.Architecture)
 
     # Fremde Antwortdatei sichern, eine eigene von früher einfach ersetzen.
     $answer = Join-Path $Path 'autounattend.xml'
     $backup = Join-Path $Path $script:ZtAnswerBackup
     if ((Test-Path -LiteralPath $answer) -and -not (Test-ZtOwnAnswerFile $answer)) {
-        if (Test-Path -LiteralPath $backup) { throw "Auf dem Medium liegen schon eine fremde autounattend.xml und eine Sicherung davon. Bitte $($script:ZtAnswerBackup) zuerst entfernen." }
+        if (Test-Path -LiteralPath $backup) { throw (Get-ZtText 'media.foreign' $script:ZtAnswerBackup) }
         Move-Item -LiteralPath $answer -Destination $backup
-        Write-Zt "Vorhandene autounattend.xml gesichert als $($script:ZtAnswerBackup)." -Level warn
+        Write-Zt (Get-ZtText 'media.backup' $script:ZtAnswerBackup) -Level warn
     }
 
     $payload = Join-Path $Path $script:ZtPayloadName
     if (Test-Path -LiteralPath $payload) { Remove-Item -LiteralPath $payload -Recurse -Force -ErrorAction Stop }
     $null = New-Item -ItemType Directory -Path $payload -ErrorAction Stop
-    foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'ui', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
+    foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'lang', 'ui', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
         Copy-Item -LiteralPath (Join-Path $script:ZtRoot $item) -Destination $payload -Recurse -ErrorAction Stop
     }
     $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds) } | ConvertTo-Json
@@ -241,12 +255,12 @@ function Invoke-ZtMediaJob {
     switch ($Mode) {
         'clean' {
             Remove-ZtFromMedia $Path
-            Write-Zt "ZeroTouchWin wurde von $Path entfernt." -Level ok -Percent 100
+            Write-Zt (Get-ZtText 'media.removed' $Path) -Level ok -Percent 100
         }
         'usb' {
-            Write-Zt "Prüfe $Path ..." -Percent 10
+            Write-Zt (Get-ZtText 'media.check' $Path) -Percent 10
             Add-ZtToMedia -Path $Path -Setup $Setup -ActionIds $ActionIds
-            Write-Zt "Stick ist fertig: $Path. PC davon starten, Partition wählen, der Rest läuft allein." -Level ok -Percent 100
+            Write-Zt (Get-ZtText 'media.usbDone' $Path) -Level ok -Percent 100
         }
         'stick' { New-ZtStick -Source $Path -StickKey $StickKey -Setup $Setup -ActionIds $ActionIds }
         'iso' { New-ZtIso -Source $Path -Output $OutputIso -Setup $Setup -ActionIds $ActionIds }
@@ -269,15 +283,15 @@ function Test-ZtOscdimg {
 function Get-ZtOscdimg {
     $tool = Join-Path $script:ZtDataDir 'oscdimg.exe'
     if (Test-ZtOscdimg $tool) { return $tool }
-    Write-Zt 'Lade oscdimg von Microsoft ...'
+    Write-Zt (Get-ZtText 'iso.toolLoad')
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $script:ZtOscdimgUrl -OutFile $tool -UseBasicParsing -ErrorAction Stop
     }
-    catch { throw "oscdimg ließ sich nicht von Microsoft laden. Besteht eine Internetverbindung? $($_.Exception.Message)" }
+    catch { throw (Get-ZtText 'iso.toolFailed' $_.Exception.Message) }
     if (-not (Test-ZtOscdimg $tool)) {
         Remove-Item -LiteralPath $tool -Force
-        throw 'Die Prüfsumme von oscdimg stimmt nicht. Die Datei wurde gelöscht.'
+        throw (Get-ZtText 'iso.toolBad')
     }
     return $tool
 }
@@ -299,46 +313,46 @@ function Mount-ZtIso {
         if ($letter) { return $letter }
         Start-Sleep -Milliseconds 500
     }
-    throw 'Die ISO hat keinen Laufwerksbuchstaben bekommen.'
+    throw (Get-ZtText 'iso.noLetter')
 }
 
 function New-ZtIso {
     param([string]$Source, [string]$Output, $Setup, [string[]]$ActionIds)
     Assert-ZtSetup $Setup
-    if ([IO.Path]::GetFullPath($Source) -eq [IO.Path]::GetFullPath($Output)) { throw 'Die neue ISO darf die Original-ISO nicht überschreiben.' }
+    if ([IO.Path]::GetFullPath($Source) -eq [IO.Path]::GetFullPath($Output)) { throw (Get-ZtText 'iso.overwrite') }
     # Gebraucht werden der entpackte Inhalt und die neue Datei, eventuell auf demselben Laufwerk.
     $size = (Get-Item -LiteralPath $Source -ErrorAction Stop).Length
     $work = Join-Path $script:ZtDataDir "iso_$($script:ZtRunId)"
     foreach ($folder in $script:ZtDataDir, (Split-Path $Output -Parent)) {
         $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($folder))).AvailableFreeSpace
-        if ($free -lt 2.2 * $size) { throw "Zu wenig Platz auf $([IO.Path]::GetPathRoot($folder)): nötig sind etwa $([math]::Ceiling(2.2 * $size / 1GB)) GB." }
+        if ($free -lt 2.2 * $size) { throw (Get-ZtText 'iso.noSpace' ([IO.Path]::GetPathRoot($folder)) ([math]::Ceiling(2.2 * $size / 1GB))) }
     }
     $tool = Get-ZtOscdimg
 
     $mounted = $false
     try {
-        Write-Zt 'Öffne ISO ...' -Percent 5
+        Write-Zt (Get-ZtText 'iso.open') -Percent 5
         $mounted = $true
         $letter = Mount-ZtIso $Source
 
         $media = Get-ZtMediaInfo "${letter}:\"
-        Write-Zt 'Kopiere Inhalt, das dauert einige Minuten ...' -Percent 15
+        Write-Zt (Get-ZtText 'iso.copy') -Percent 15
         $null = New-Item -ItemType Directory -Force -Path $work
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $null = & "$env:SystemRoot\System32\robocopy.exe" "${letter}:\." $work /E /A-:R /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
-        if ($LASTEXITCODE -ge 8) { throw "Kopieren fehlgeschlagen (robocopy $LASTEXITCODE)." }
-        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw 'Abgebrochen. Es wurde keine ISO erstellt.' }
+        if ($LASTEXITCODE -ge 8) { throw (Get-ZtText 'iso.copyFailed' $LASTEXITCODE) }
+        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'iso.cancelled') }
 
         Add-ZtToMedia -Path $work -Setup $Setup -ActionIds $ActionIds
-        Write-Zt 'Baue neue ISO ...' -Percent 60
+        Write-Zt (Get-ZtText 'iso.build') -Percent 60
         $process = Start-Process -FilePath $tool -ArgumentList (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -WindowStyle Hidden -PassThru
         $null = $process.Handle
         $process.WaitForExit()
         if ($process.ExitCode -ne 0) {
             Remove-Item -LiteralPath $Output -Force -ErrorAction SilentlyContinue
-            throw "oscdimg meldet Fehler $($process.ExitCode)."
+            throw (Get-ZtText 'iso.toolError' $process.ExitCode)
         }
-        Write-Zt "ISO ist fertig: $Output" -Level ok -Percent 100
+        Write-Zt (Get-ZtText 'iso.done' $Output) -Level ok -Percent 100
     }
     finally {
         if ($mounted) { $null = Dismount-DiskImage -ImagePath $Source -ErrorAction SilentlyContinue }

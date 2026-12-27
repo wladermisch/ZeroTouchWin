@@ -14,10 +14,10 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
-Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
+Initialize-Zt -Root $root -DataDir $data -Sync $script:sync -Language 'de'
 
 # --- Nachbildungen ---
 if (-not $onWindows) {
@@ -125,11 +125,77 @@ Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
     }
 }
 
+Write-Host 'Sprachen'
+$english = Read-ZtLanguageFile (Join-Path $root 'lang/en.json')
+$german = Read-ZtLanguageFile (Join-Path $root 'lang/de.json')
+function Get-Placeholders { param($Text) (@([regex]::Matches($Text, '\{(\d+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ',') }
+Test-That 'Jeder benutzte Text steht im Englischen, keiner ist überflüssig' {
+    $used = @{ 'language.name' = 1 }
+    foreach ($f in @(Get-Item (Join-Path $root 'ZeroTouchWin.ps1')) + @(Get-ChildItem (Join-Path $root 'src')) + @(Get-ChildItem (Join-Path $root 'ui') -Filter *.xaml)) {
+        $text = Get-Content $f.FullName -Raw -Encoding UTF8
+        foreach ($m in [regex]::Matches($text, "(?:Get-ZtText|& \`$text) '([\w.-]+)'|=`"@([\w.-]+)`"|'(tip\.undo\w+)'")) { $used[$m.Groups[1].Value + $m.Groups[2].Value + $m.Groups[3].Value] = 1 }
+    }
+    foreach ($i in 1..6) { $used["wizard.title$i"] = 1 }
+    foreach ($r in $script:ZtRegions.Keys) { $used["region.$r"] = 1 }
+    foreach ($p in Get-ZtPresets) { $used["preset.$($p.id).title"] = 1; $used["preset.$($p.id).text"] = 1 }
+    foreach ($a in (Read-ZtJson (Join-Path $root 'config/actions.json')).actions) {
+        $used["category.$($a.category)"] = 1; $used["action.$($a.id).text"] = 1
+        if (-not $a.name) { $used["action.$($a.id).title"] = 1; $used["action.$($a.id).tip"] = 1 }
+    }
+    $missing = @($used.Keys | Where-Object { -not $english[$_] })
+    Assert ($missing.Count -eq 0) "Fehlt in en.json: $($missing -join ', ')"
+    $extra = @($english.Keys | Where-Object { -not $used[$_] })
+    Assert ($extra.Count -eq 0) "Unbenutzt in en.json: $($extra -join ', ')"
+}
+Test-That 'Übersetzungen: gültig, mit Namen, nur bekannte Schlüssel, gleiche Platzhalter' {
+    foreach ($f in Get-ChildItem (Join-Path $root 'lang')) {
+        Assert ($f.Name -match '^[a-z]{2,3}(-[A-Za-z0-9]+)*\.json$') "$($f.Name): Name wie fr.json oder pt-BR.json"
+        $texts = Read-ZtLanguageFile $f.FullName
+        Assert $texts['language.name'] "$($f.Name): language.name fehlt"
+        foreach ($k in $texts.Keys) {
+            Assert $english.ContainsKey($k) "$($f.Name): unbekannter Schlüssel $k"
+            Assert ((Get-Placeholders $texts[$k]) -eq (Get-Placeholders $english[$k])) "$($f.Name): Platzhalter in $k"
+        }
+        # Unvollständig ist erlaubt, es erscheint dann der englische Text.
+        $open = @($english.Keys | Where-Object { -not $texts[$_] }).Count
+        if ($open) { Write-Host "        $($f.Name): $open Texte noch nicht übersetzt" }
+    }
+    Assert (@($english.Keys | Where-Object { -not $german[$_] }).Count -eq 0) 'Deutsch ist unvollständig'
+}
+Test-That 'Im Programmcode stehen keine festen deutschen Texte' {
+    foreach ($f in @(Get-Item (Join-Path $root 'ZeroTouchWin.ps1')) + @(Get-ChildItem (Join-Path $root 'src'))) {
+        $tokens = $null; $errors = $null
+        $null = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+        foreach ($t in $tokens | Where-Object { [string]$_.Kind -like 'String*' }) { Assert ($t.Text -notmatch '[äöüßÄÖÜ]') "$($f.Name):$($t.Extent.StartLineNumber) $($t.Text)" }
+    }
+    foreach ($f in Get-ChildItem (Join-Path $root 'ui') -Filter *.xaml) {
+        foreach ($m in [regex]::Matches((Get-Content $f.FullName -Raw -Encoding UTF8), '\s(?:Text|Content|Title|ToolTip)="([^"]*)"')) { Assert ($m.Groups[1].Value -match '^(@|\{|ZeroTouchWin$)') "$($f.Name): $($m.Groups[1].Value)" }
+    }
+}
+Test-That 'Windows-Sprache wird erkannt, Unbekanntes wird Englisch, Lücken füllt Englisch' {
+    foreach ($case in @('de-DE', 'de'), @('de-CH', 'de'), @('en-GB', 'en'), @('xx-YY', 'en'), @('', 'en')) { Assert ((Find-ZtLanguage -Culture $case[0]) -eq $case[1]) $case[0] }
+    $other = Join-Path $data 'sprachen'; $null = New-Item -ItemType Directory -Force "$other/lang"
+    Copy-Item (Join-Path $root 'lang/en.json') "$other/lang"
+    '{"language.name":"Test","common.cancel":"Halt","run.done":"kaputt {7}"}' | Set-Content "$other/lang/pt-BR.json"
+    '{kein json' | Set-Content "$other/lang/fr.json"
+    Assert ((@(Get-ZtLanguages $other | ForEach-Object { $_.Code }) -join ',') -eq 'en,pt-BR') 'Beschädigte Datei'
+    Assert ((Find-ZtLanguage -Root $other -Culture 'pt-BR') -eq 'pt-BR' -and (Find-ZtLanguage -Root $other -Culture 'fr-FR') -eq 'en')
+    try {
+        Set-ZtLanguage -Code 'pt-BR' -Root $other
+        Assert ((Get-ZtText 'common.cancel') -eq 'Halt' -and (Get-ZtText 'common.close') -eq 'Close') 'Rückfall'
+        Assert ((Get-ZtText 'run.done' 1 2 3) -eq 'Finished: 1 changed, 2 failed, 3 already set.') 'Falscher Platzhalter'
+        Save-ZtLanguage 'en'; Set-ZtLanguage; Assert ($script:ZtLanguage -eq 'en') 'Gemerkte Wahl'
+        Save-ZtLanguage 'weg'; Set-ZtLanguage; Assert ($script:ZtLanguage -eq (Find-ZtLanguage)) 'Gemerkte Sprache gibt es nicht mehr'
+    }
+    finally { Remove-Item (Join-Path $data 'language.txt') -ErrorAction SilentlyContinue; Set-ZtLanguage 'de' }
+    foreach ($case in @('de-AT', 'de-AT'), @('de-LI', 'de-DE'), @('en-AU', 'en-GB'), @('fr-FR', 'en-US')) { Assert ((Get-ZtDefaultRegion $case[0]) -eq $case[1]) $case[0] }
+}
+
 Write-Host 'Konfiguration'
 Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
     Assert ((@($catalog.id) | Select-Object -Unique).Count -eq $catalog.Count) 'Doppelte ID'
     foreach ($a in $catalog) {
-        Assert ($a.title -and $a.category -and $a.description -and @($a.steps).Count) $a.id
+        Assert ($a.title -and $a.category -and $a.description -and $a.tip -and @($a.steps).Count) $a.id
         foreach ($s in $a.steps) {
             switch ($s.type) {
                 'registry' { $null = Split-ZtRegPath $s.path; $null = ConvertTo-ZtRegData $s.kind $s.value; Assert ($null -ne $s.name) $a.id }
@@ -137,11 +203,16 @@ Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
                 'task' { Assert ($s.name -and $s.path.EndsWith('\')) $a.id }
                 'appx' { Assert $s.name $a.id }
                 'winget' { Assert ($s.id -match '^[A-Za-z0-9.+_-]+$') $a.id }
-                { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper' } { Assert (Get-ZtStepText $s) $a.id }
+                { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper', 'flowlauncher' } { Assert (Get-ZtStepText $s) $a.id }
                 default { throw "Unbekannte Schrittart in $($a.id)" }
             }
         }
     }
+}
+Test-That 'Profile bauen aufeinander auf' {
+    $sets = @{}; foreach ($p in Get-ZtPresets) { $sets[$p.id] = @($p.actions) }
+    foreach ($id in $sets.minimal) { Assert ($sets.empfohlen -contains $id) $id }
+    foreach ($id in $sets.empfohlen) { Assert ($sets.gruendlich -contains $id) $id }
 }
 Test-That 'Profile verweisen nur auf vorhandene Aktionen' {
     foreach ($p in Get-ZtPresets) { foreach ($id in $p.actions) { Assert ($catalog.id -contains $id) "$($p.id): $id" } }
@@ -260,7 +331,7 @@ Test-That 'Der Hintergrundlauf der Oberfläche liefert Ereignisse und Ergebnis' 
     $box = New-Object psobject
     foreach ($m in 'Clear', 'ScrollToEnd', 'AppendText') { $box | Add-Member ScriptMethod $m { param($t) } }
     $script:ZtUi = @{ LogBox = $box }
-    foreach ($n in 'Progress', 'ReportButton', 'RestartButton', 'CancelButton', 'StartButton', 'UndoButton', 'SidePanel', 'ActionList') {
+    foreach ($n in 'Progress', 'ReportButton', 'RestartButton', 'CancelButton', 'StartButton', 'UndoButton', 'SidePanel', 'ActionList', 'LanguageBox') {
         $script:ZtUi[$n] = @{ Value = 0; Visibility = ''; IsEnabled = $true; Content = '' }
     }
     $script:ZtTimer = New-Object psobject
@@ -326,6 +397,19 @@ Test-That 'Temp: löscht nur Altes und folgt keinen Verknüpfungen' {
     Assert (-not (Test-Path "$temp/alt.txt")) 'Alte Datei noch da'
     Assert (-not (Test-Path "$temp/alt")) 'Alter Ordner noch da'
     Assert ((Test-Path "$temp/neu.txt") -and (Test-Path "$temp/gemischt/neu.txt") -and (Test-Path "$temp/link")) 'Zu viel gelöscht'
+}
+Test-That 'Flow Launcher sucht über Everything, vorhandene Einstellungen bleiben' {
+    $old = $env:APPDATA; $env:APPDATA = Join-Path $data 'appdata'
+    try {
+        $file = Join-Path $env:APPDATA 'FlowLauncher\Settings\Plugins\Flow.Launcher.Plugin.Explorer\Settings.json'
+        if (-not $onWindows) { $file = $file.Replace('\', '/') }
+        Assert ((Invoke-ZtFlowLauncherStep) -eq 'ok')
+        $s = Read-ZtJson $file
+        Assert ($s.IndexSearchEngine -eq 1 -and $s.PathEnumerationEngine -eq 1)
+        '{"eigen":1}' | Set-Content $file
+        Assert ((Invoke-ZtFlowLauncherStep) -eq 'unchanged' -and (Read-ZtJson $file).eigen -eq 1) 'Überschrieben'
+    }
+    finally { $env:APPDATA = $old }
 }
 Test-That 'Einstellungen speichern und laden, fremde Dateien ablehnen' {
     $file = Join-Path $data 'einstellungen.json'
@@ -421,7 +505,7 @@ Test-That 'Stick ergänzen, erneut beschreiben und wieder entfernen' {
     $null = Invoke-ZtMediaJob -Mode usb -Path $media -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
     $plan = Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')
     Assert (@($plan.actions).Count -eq 2 -and $plan.user -eq 'Max Müller')
-    foreach ($f in 'ZeroTouchWin.ps1', 'src/FirstLogon.ps1', 'config/actions.json') { Assert (Test-Path (Join-Path $media "ZeroTouchWin/$f")) $f }
+    foreach ($f in 'ZeroTouchWin.ps1', 'src/FirstLogon.ps1', 'config/actions.json', 'lang/en.json') { Assert (Test-Path (Join-Path $media "ZeroTouchWin/$f")) $f }
     Assert (Test-ZtOwnAnswerFile $answer)
     $null = Invoke-ZtMediaJob -Mode clean -Path $media
     Assert ((Get-Content $answer -Raw) -match 'fremd') 'Fremde Antwortdatei muss zurückkommen'
@@ -493,7 +577,7 @@ Test-That 'Name wird am PC gefragt: erst Konto anlegen, dann im neuen Konto einr
     function Disable-ZtSetupAccount { param($Name) $script:steps += 'sperren' }
     function Remove-ZtSetupAccount { param($Name) $script:steps += 'weg' }
     Remove-Item (Get-ZtPendingPath) -ErrorAction SilentlyContinue
-    '{"version":1,"askUser":true,"user":"Einrichtung","setupAccount":"","actions":["app-bing","ui-dunkel","prog-vlc","prog-7zip"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
+    '{"version":1,"askUser":true,"user":"ZtSetup","setupAccount":"","actions":["app-bing","ui-dunkel","prog-vlc","prog-7zip"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
     Invoke-ZtFirstLogon
     Assert (($script:steps -join ',') -eq 'frage,neu:Anna,auto:Anna,sperren') ($script:steps -join ',')
     Assert ($script:ran.Count -eq 0 -and $script:account -eq 0 -and $script:restarts -eq 1) 'Im Hilfskonto darf nichts eingerichtet werden'
@@ -612,6 +696,38 @@ if ($onWindows) {
         Initialize-ZtWindow
         foreach ($p in Get-ZtPresets) { Select-ZtPreset $p.id; Assert ((Get-ZtSelection).Count -eq @($p.actions).Count) $p.id }
     }
+    Test-That 'Suchfeld filtert, Häkchen und Überschriften stimmen danach wieder' {
+        Initialize-ZtWindow
+        $ui = $script:ZtUi
+        $before = @(Get-ZtSelection).Count
+        $shown = { @($ui.Checks.Keys | Where-Object { $ui.Checks[$_].Visibility -eq 'Visible' } | Sort-Object) -join ',' }
+        $ui.SearchBox.Text = 'winRAR'; Assert ((& $shown) -eq 'prog-winrar') (& $shown)
+        Assert (@($ui.ActionList.Children | Where-Object { $_ -isnot [Windows.Controls.CheckBox] -and $_.Visibility -eq 'Visible' }).Count -eq 1) 'Überschriften'
+        $ui.SearchBox.Text = 'pdf adobe'; Assert ((& $shown) -eq 'prog-acrobat') (& $shown)
+        Assert ((Get-ZtSelection).Count -eq $before) 'Auswahl verändert'
+        $ui.SearchBox.Text = 'gibtesnicht'; Assert ((& $shown) -eq '' -and $ui.NoMatchText.Visibility -eq 'Visible')
+        $ui.SearchBox.Text = ''; Assert (@((& $shown) -split ',').Count -eq $ui.Checks.Count -and $ui.NoMatchText.Visibility -eq 'Collapsed')
+    }
+    Test-That 'Alle Optionen haben einen Tooltip' {
+        Initialize-ZtWindow; Initialize-ZtWizard; Initialize-ZtWelcome -ActionIds 'prog-vlc'
+        foreach ($ui in $script:ZtUi, $script:ZtWiz, $script:ZtWelcome) {
+            foreach ($k in $ui.Checks.Keys) { Assert $ui.Checks[$k].ToolTip $k }
+            foreach ($k in $ui.Keys | Where-Object { $_ -match '(Button|Check|Radio|Box)$' -and $_ -notin 'LogBox', 'IsoBox', 'NextButton', 'BackButton', 'DoneButton' }) { Assert $ui[$k].ToolTip $k }
+        }
+    }
+    Test-That 'Sprache umschalten baut das Fenster neu auf und behält die Auswahl' {
+        try {
+            Initialize-ZtWindow
+            Assert ($script:ZtUi.ClearButton.Content -eq 'Auswahl leeren') $script:ZtUi.ClearButton.Content
+            foreach ($c in $script:ZtUi.Checks.Values) { $c.IsChecked = $false }
+            $script:ZtUi.Checks['prog-vlc'].IsChecked = $true
+            $script:ZtUi.LanguageBox.SelectedItem = $script:ZtUi.LanguageBox.Items | Where-Object { $_.Tag -eq 'en' }
+            Assert $script:ZtReopen 'Kein Neuaufbau'
+            Initialize-ZtWindow; Restore-ZtSelection $script:ZtReopen
+            Assert ($script:ZtUi.ClearButton.Content -eq 'Clear selection' -and ((Get-ZtSelection) -join ',') -eq 'prog-vlc' -and $script:ZtUi.LanguageBox.SelectedItem.Tag -eq 'en')
+        }
+        finally { Remove-Item (Join-Path $data 'language.txt') -ErrorAction SilentlyContinue; Set-ZtLanguage 'de'; $script:ZtReopen = $null }
+    }
     Test-That 'Design: Umschalten färbt das offene Fenster um' {
         Initialize-ZtWindow
         $ui = $script:ZtUi
@@ -672,7 +788,7 @@ if ($onWindows) {
         $wiz.AskRadio.IsChecked = $true; Step-ZtWizard; Step-ZtWizard
         $wiz.Checks['prog-vlc'].IsChecked = $true; Step-ZtWizard
         Assert ($script:ZtWizPage -eq 6 -and $wiz.SummaryText.Text -match 'VLC' -and $wiz.SummaryText.Text -match 'gefragt') $wiz.SummaryText.Text
-        Assert ((Get-ZtWizardSetup).User -eq 'Einrichtung')
+        Assert ((Get-ZtWizardSetup).User -eq 'ZtSetup')
         $wiz.EditionBox.SelectedIndex = 2
         Export-ZtWizardChoices
         Initialize-ZtWizard

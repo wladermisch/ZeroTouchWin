@@ -1,34 +1,34 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Willkommen" Width="620" Height="700" MinWidth="520" MinHeight="520" WindowStartupLocation="CenterScreen" Topmost="True"
+        Title="@welcome.title" Width="620" Height="700" MinWidth="520" MinHeight="520" WindowStartupLocation="CenterScreen" Topmost="True"
         Background="{DynamicResource Window}" FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource Text}">
   <Window.Resources>
     <!--STYLES-->
   </Window.Resources>
   <DockPanel Margin="32,26,32,26">
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-      <TextBlock Text="Willkommen an deinem neuen PC" FontSize="25" FontWeight="SemiBold"/>
-      <TextBlock Text="Nur kurz ein paar Angaben, danach richtet sich alles von selbst ein." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      <TextBlock Text="@welcome.heading" FontSize="25" FontWeight="SemiBold"/>
+      <TextBlock Text="@welcome.intro" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
     </StackPanel>
-    <Button Name="DoneButton" DockPanel.Dock="Bottom" Content="PC einrichten" IsDefault="True" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold" FontSize="15" Margin="0,16,0,0"/>
+    <Button Name="DoneButton" DockPanel.Dock="Bottom" Content="@welcome.start" IsDefault="True" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold" FontSize="15" Margin="0,16,0,0"/>
     <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,8,0,0"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="0,0,10,0">
-        <TextBlock Text="Wie heißt du?" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <TextBox Name="NameBox" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
-        <TextBlock Text="So heißt dein Benutzerkonto. Dein Passwort legst du ganz am Ende fest." Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
-        <TextBlock Text="Design" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock Text="@welcome.name" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBox Name="NameBox" ToolTip="@tip.user" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
+        <TextBlock Text="@welcome.nameHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+        <TextBlock Text="@welcome.theme" FontWeight="SemiBold" Margin="0,0,0,6"/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-          <RadioButton Name="LightRadio" GroupName="Theme" Content="Hell" IsChecked="True" Margin="0,0,28,0"/>
-          <RadioButton Name="DarkRadio" GroupName="Theme" Content="Dunkel"/>
+          <RadioButton Name="LightRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.light" IsChecked="True" Margin="0,0,28,0"/>
+          <RadioButton Name="DarkRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.dark"/>
         </StackPanel>
-        <TextBlock Text="Startknopf" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock Text="@welcome.startButton" FontWeight="SemiBold" Margin="0,0,0,6"/>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-          <RadioButton Name="CenterRadio" GroupName="Taskbar" Content="In der Mitte" IsChecked="True" Margin="0,0,28,0"/>
-          <RadioButton Name="LeftRadio" GroupName="Taskbar" Content="Links, wie bei Windows 10"/>
+          <RadioButton Name="CenterRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.center" IsChecked="True" Margin="0,0,28,0"/>
+          <RadioButton Name="LeftRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.left"/>
         </StackPanel>
         <StackPanel Name="ProgramPanel">
-          <TextBlock Text="Diese Programme installieren" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <TextBlock Text="@welcome.programs" FontWeight="SemiBold" Margin="0,0,0,6"/>
           <StackPanel Name="ProgramList"/>
         </StackPanel>
       </StackPanel>

@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Stick oder ISO erstellen" Width="760" Height="680" MinWidth="640" MinHeight="560" WindowStartupLocation="CenterOwner"
+        Title="@wizard.title" Width="760" Height="680" MinWidth="640" MinHeight="560" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Window}" FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource Text}">
   <Window.Resources>
     <!--STYLES-->
@@ -11,75 +11,90 @@
       <TextBlock Name="StepTitle" FontSize="24" FontWeight="SemiBold"/>
     </StackPanel>
     <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,16,0,0">
-      <Button Name="BackButton" DockPanel.Dock="Left" Content="Zurück" MinWidth="110"/>
-      <Button Name="LoadButton" DockPanel.Dock="Left" Content="Einstellungen laden ..."/>
-      <Button Name="SaveButton" DockPanel.Dock="Left" Content="Einstellungen speichern ..." Margin="8,0,0,0"/>
-      <Button Name="NextButton" DockPanel.Dock="Right" Content="Weiter" MinWidth="150" IsDefault="True" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold"/>
+      <Button Name="BackButton" DockPanel.Dock="Left" Content="@common.back" MinWidth="110"/>
+      <Button Name="LoadButton" ToolTip="@main.loadHint" DockPanel.Dock="Left" Content="@wizard.load"/>
+      <Button Name="SaveButton" ToolTip="@main.saveHint" DockPanel.Dock="Left" Content="@wizard.save" Margin="8,0,0,0"/>
+      <Button Name="NextButton" DockPanel.Dock="Right" Content="@wizard.next" MinWidth="150" IsDefault="True" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold"/>
     </DockPanel>
     <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,10,0,0"/>
     <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4">
+      <DockPanel>
+      <StackPanel Name="SearchPanel" DockPanel.Dock="Top" Margin="22,16,22,0" Visibility="Collapsed">
+<Grid>
+  <TextBox Name="SearchBox" Padding="8,6" ToolTip="@tip.search" AutomationProperties.Name="@common.search"/>
+  <TextBlock Text="@common.search" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+    <TextBlock.Style>
+      <Style TargetType="TextBlock">
+        <Setter Property="Visibility" Value="Collapsed"/>
+        <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+      </Style>
+    </TextBlock.Style>
+  </TextBlock>
+</Grid>
+<TextBlock Name="NoMatchText" Text="@common.noMatch" Foreground="{DynamicResource Muted}" Visibility="Collapsed" Margin="0,10,0,0"/>
+      </StackPanel>
       <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="22,18,22,18">
 
           <StackPanel Name="Page1">
-            <RadioButton Name="StickRadio" GroupName="Medium" IsChecked="True" Content="Neuer USB-Stick aus einer Windows-ISO (empfohlen)" Margin="0,0,0,8"/>
-            <RadioButton Name="UsbRadio" GroupName="Medium" Content="Vorhandenen Installationsstick ergänzen, ohne ihn zu löschen" Margin="0,0,0,8"/>
-            <RadioButton Name="IsoRadio" GroupName="Medium" Content="ISO-Datei für virtuelle Maschinen oder Ventoy" Margin="0,0,0,20"/>
+            <RadioButton Name="StickRadio" ToolTip="@tip.optStick" GroupName="Medium" IsChecked="True" Content="@wizard.optStick" Margin="0,0,0,8"/>
+            <RadioButton Name="UsbRadio" ToolTip="@tip.optUsb" GroupName="Medium" Content="@wizard.optUsb" Margin="0,0,0,8"/>
+            <RadioButton Name="IsoRadio" ToolTip="@tip.optIso" GroupName="Medium" Content="@wizard.optIso" Margin="0,0,0,20"/>
             <StackPanel Name="UsbPanel" Visibility="Collapsed">
-              <TextBlock Text="Installationsstick" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <ComboBox Name="DriveBox" Padding="8,6" Margin="0,0,0,6"/>
+              <TextBlock Text="@wizard.usbLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <ComboBox Name="DriveBox" ToolTip="@tip.drive" Padding="8,6" Margin="0,0,0,6"/>
               <TextBlock Name="DriveHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,10"/>
               <StackPanel Orientation="Horizontal">
-                <Button Name="RefreshButton" Content="Aktualisieren" Margin="0,0,8,0"/>
-                <Button Name="CleanButton" Content="ZeroTouchWin vom Stick entfernen"/>
+                <Button Name="RefreshButton" ToolTip="@tip.refresh" Content="@common.refresh" Margin="0,0,8,0"/>
+                <Button Name="CleanButton" ToolTip="@tip.clean" Content="@wizard.clean"/>
               </StackPanel>
-              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,14,0,0" Text="Für fertige Sticks gibt es keine Prüfsumme von Microsoft. Verwende nur einen Stick, den du selbst mit dem Media Creation Tool erstellt hast."/>
+              <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,14,0,0" Text="@wizard.usbTrust"/>
             </StackPanel>
             <StackPanel Name="IsoPanel">
-              <TextBlock Text="Original-ISO von Microsoft" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <TextBlock Text="@wizard.isoLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <TextBox Name="IsoBox" IsReadOnly="True" Padding="6" Margin="0,0,0,10"/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-                <Button Name="IsoButton" Content="ISO auswählen" Margin="0,0,8,0"/>
-                <Button Name="DownloadButton" Content="Bei Microsoft herunterladen ..."/>
+                <Button Name="IsoButton" ToolTip="@tip.isoPick" Content="@wizard.isoPick" Margin="0,0,8,0"/>
+                <Button Name="DownloadButton" ToolTip="@tip.isoDownload" Content="@wizard.isoDownload"/>
               </StackPanel>
               <ProgressBar Name="CheckProgress" Height="6" Margin="0,0,0,8" Visibility="Collapsed"/>
-              <TextBlock Name="CheckText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Text="Bitte nur eine unveränderte ISO von Microsoft verwenden. Die Prüfsumme wird nach der Auswahl verglichen."/>
+              <TextBlock Name="CheckText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Text="@wizard.isoHint"/>
             </StackPanel>
             <StackPanel Name="StickPanel" Margin="0,18,0,0">
-              <TextBlock Text="USB-Stick, wird komplett gelöscht" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <TextBlock Text="@wizard.stickLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <DockPanel Margin="0,0,0,6">
-                <Button Name="StickRefreshButton" DockPanel.Dock="Right" Content="Aktualisieren" Margin="8,0,0,0"/>
-                <ComboBox Name="StickBox" Padding="8,6"/>
+                <Button Name="StickRefreshButton" ToolTip="@tip.refresh" DockPanel.Dock="Right" Content="@common.refresh" Margin="8,0,0,0"/>
+                <ComboBox Name="StickBox" ToolTip="@tip.stick" Padding="8,6"/>
               </DockPanel>
               <TextBlock Name="StickHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
             </StackPanel>
           </StackPanel>
 
           <StackPanel Name="Page2" Visibility="Collapsed">
-            <TextBlock Text="Diese Angaben gelten für die neuen PCs. Von diesem PC hier wird nichts übernommen." Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
-            <TextBlock Text="Region und Tastatur" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <ComboBox Name="RegionBox" Padding="8,6" Margin="0,0,0,18"/>
-            <TextBlock Text="Edition" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <ComboBox Name="EditionBox" Padding="8,6" Margin="0,0,0,6"/>
-            <TextBlock Text="Automatisch passt für Fertig-PCs und Notebooks, weil dort die Lizenz im Gerät steckt. Für selbst gebaute PCs und VMs besser Home oder Pro wählen." Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
-            <TextBlock Text="PC-Name (leer = zufällig)" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <TextBox Name="ComputerBox" MaxLength="15" Padding="6" Margin="0,0,0,6"/>
-            <TextBlock Text="Bei einem Stick für mehrere PCs am besten leer lassen." Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <TextBlock Text="@wizard.pcNote" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <TextBlock Text="@wizard.region" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <ComboBox Name="RegionBox" ToolTip="@tip.region" Padding="8,6" Margin="0,0,0,18"/>
+            <TextBlock Text="@wizard.edition" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <ComboBox Name="EditionBox" ToolTip="@tip.edition" Padding="8,6" Margin="0,0,0,6"/>
+            <TextBlock Text="@wizard.editionHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <TextBlock Text="@wizard.computer" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <TextBox Name="ComputerBox" ToolTip="@tip.computer" MaxLength="15" Padding="6" Margin="0,0,0,6"/>
+            <TextBlock Text="@wizard.computerHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           </StackPanel>
 
           <StackPanel Name="Page3" Visibility="Collapsed">
-            <RadioButton Name="AskRadio" GroupName="Account" IsChecked="True" Content="Am neuen PC fragen (empfohlen für Freunde und Familie)" Margin="0,0,0,4"/>
-            <TextBlock Text="Nach der Installation erscheint ein kurzes Willkommensfenster: Name, helles oder dunkles Design, Taskleiste und welche deiner Programme installiert werden." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="20,0,0,18"/>
-            <RadioButton Name="FixedRadio" GroupName="Account" Content="Festen Namen verwenden, nichts fragen" Margin="0,0,0,8"/>
-            <TextBox Name="UserBox" MaxLength="20" Padding="6" Margin="20,0,0,20" IsEnabled="False"/>
-            <TextBlock Text="Das Passwort legt der Nutzer immer selbst am PC fest. Es steht nie auf dem Stick." Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+            <RadioButton Name="AskRadio" ToolTip="@tip.ask" GroupName="Account" IsChecked="True" Content="@wizard.ask" Margin="0,0,0,4"/>
+            <TextBlock Text="@wizard.askHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="20,0,0,18"/>
+            <RadioButton Name="FixedRadio" ToolTip="@tip.fixed" GroupName="Account" Content="@wizard.fixed" Margin="0,0,0,8"/>
+            <TextBox Name="UserBox" ToolTip="@tip.user" MaxLength="20" Padding="6" Margin="20,0,0,20" IsEnabled="False"/>
+            <TextBlock Text="@wizard.passwordHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           </StackPanel>
 
           <StackPanel Name="Page4" Visibility="Collapsed">
             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-              <Button Name="RecommendedButton" Content="Empfohlen" Margin="0,0,8,0"/>
-              <Button Name="MinimalButton" Content="Minimal" Margin="0,0,8,0"/>
-              <Button Name="ThoroughButton" Content="Gründlich"/>
+              <Button Name="RecommendedButton" ToolTip="@tip.empfohlen" Content="@preset.empfohlen.title" Margin="0,0,8,0"/>
+              <Button Name="MinimalButton" ToolTip="@tip.minimal" Content="@preset.minimal.title" Margin="0,0,8,0"/>
+              <Button Name="ThoroughButton" ToolTip="@tip.gruendlich" Content="@preset.gruendlich.title"/>
             </StackPanel>
             <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
             <StackPanel Name="SettingsList"/>
@@ -95,6 +110,7 @@
           </StackPanel>
         </Grid>
       </ScrollViewer>
+      </DockPanel>
     </Border>
   </DockPanel>
 </Window>

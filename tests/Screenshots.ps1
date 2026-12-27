@@ -2,9 +2,9 @@
 param([Parameter(Mandatory)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $null = New-Item -ItemType Directory -Force $OutDir
-Initialize-Zt -Root $root -DataDir (Join-Path ([IO.Path]::GetTempPath()) "ZtShots_$PID")
+Initialize-Zt -Root $root -DataDir (Join-Path ([IO.Path]::GetTempPath()) "ZtShots_$PID") -Language 'en'
 
 function Save-Window {
     param($Window, [string]$Name)
@@ -22,7 +22,16 @@ function Save-Window {
 Initialize-ZtWindow
 Save-Window $script:ZtUi.Window 'haupt'
 Switch-ZtTheme; Save-Window $script:ZtUi.Window 'haupt-hell'; Switch-ZtTheme
-Initialize-ZtMessage -Text "ALLE Daten auf diesem Stick werden gelöscht:`n`nSanDisk Ultra, 32 GB (E: FOTOS)`n`nDas lässt sich nicht rückgängig machen. Fortfahren?" -Title 'Stick löschen' -Yes 'Stick löschen' -Danger
+$script:ZtUi.SearchBox.Text = 'pdf'; Save-Window $script:ZtUi.Window 'haupt-suche'
+Set-ZtLanguage 'de'; Initialize-ZtWindow; Save-Window $script:ZtUi.Window 'haupt-deutsch'
+# Tooltips sind eigene Fenster, deshalb wird nur ihr Inhalt gezeichnet.
+$tip = New-Object Windows.Controls.ToolTip; $tip.Content = $script:ZtUi.Checks['priv-wpbt'].ToolTip
+$box = New-Object Windows.Window; $box.SizeToContent = 'WidthAndHeight'; $box.Resources = $script:ZtUi.Window.Resources
+$box.Content = New-Object Windows.Controls.ContentControl; $box.Content.Content = $tip.Content; $box.Content.ContentTemplate = $script:ZtUi.Window.Resources[[Windows.Controls.ToolTip]].Setters[1].Value
+$box.Background = $script:ZtUi.Window.Resources['Control']; $box.Foreground = $script:ZtUi.Window.Resources['Text']
+Save-Window $box 'tooltip'; $box.Close()
+Set-ZtLanguage 'en'
+Initialize-ZtMessage -Text (Get-ZtText 'wizard.eraseAsk' 'SanDisk Ultra, 32 GB (E: FOTOS)') -Title (Get-ZtText 'wizard.erase') -Yes (Get-ZtText 'wizard.erase') -Danger
 Save-Window $script:ZtMsg.Window 'rueckfrage'
 $script:ZtMsg.Window.Close()
 Initialize-ZtWizard
@@ -30,7 +39,7 @@ $script:ZtWiz.StickRadio.IsChecked = $true
 Add-ZtComboItem -Box $script:ZtWiz.StickBox -Text 'SanDisk Ultra, 32 GB (E: FOTOS)' -Tag 'x'
 $script:ZtWiz.StickBox.SelectedIndex = 0
 $script:ZtWiz.IsoBox.Text = 'E:\Win11.iso'
-$script:ZtWiz.CheckText.Text = "⚠ Nicht als Original bestätigt. Die Prüfsumme steht nicht in der Liste von Microsoft."
+$script:ZtWiz.CheckText.Text = Get-ZtText 'check.warning' (Get-ZtText 'check.unknown' 'ABC')
 foreach ($id in 'prog-firefox', 'prog-vlc') { $script:ZtWiz.Checks[$id].IsChecked = $true }
 Set-ZtTextColor $script:ZtWiz.CheckText 'Error'
 foreach ($page in 1..6) { Set-ZtWizardPage $page; Save-Window $script:ZtWiz.Window "assistent$page" }

@@ -2,7 +2,7 @@
 .SYNOPSIS
     Räumt Windows 11 auf, richtet es ein und bereitet Sticks und ISOs für die automatische Installation vor.
 .PARAMETER Preset
-    Profil für den Lauf ohne Fenster: minimal, empfohlen oder gruendlich.
+    Profil für den Lauf ohne Fenster: minimal, recommended oder thorough (auch: empfohlen, gruendlich).
 .PARAMETER DryRun
     Zeigt nur, was passieren würde (zusammen mit -Preset).
 .PARAMETER Undo
@@ -14,11 +14,11 @@
 .PARAMETER Resume
     Nur intern: holt offene Schritte bei einer späteren Anmeldung nach.
 .EXAMPLE
-    .\ZeroTouchWin.ps1 -Preset empfohlen -DryRun
+    .\ZeroTouchWin.ps1 -Preset recommended -DryRun
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('minimal', 'empfohlen', 'gruendlich')][string]$Preset,
+    [ValidateSet('minimal', 'recommended', 'thorough', 'empfohlen', 'gruendlich')][string]$Preset,
     [switch]$DryRun,
     [switch]$Undo,
     [switch]$NoRestorePoint,
@@ -27,7 +27,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
+# Kennungen in den Dateien bleiben deutsch, damit gespeicherte Einstellungen weiter passen.
+$presetId = switch ($Preset) { 'recommended' { 'empfohlen' } 'thorough' { 'gruendlich' } default { $Preset } }
 $headless = $Preset -or $Undo -or $FirstLogon -or $Resume
 
 function Show-ZtFatal {
@@ -40,6 +42,7 @@ function Show-ZtFatal {
 }
 
 try {
+    Set-ZtLanguage -Root $PSScriptRoot
     # Die Appx-Befehle laufen zuverlässig nur in Windows PowerShell 5.1.
     if ($PSVersionTable.PSEdition -eq 'Core' -or -not (Test-ZtAdmin)) {
         $arguments = "-NoProfile -ExecutionPolicy Bypass -STA -File `"$PSCommandPath`""
@@ -50,7 +53,7 @@ try {
         $style = if ($headless) { 'Normal' } else { 'Hidden' }
         $process = Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList $arguments -Verb RunAs -WindowStyle $style -PassThru -Wait:$headless
         if ($headless) {
-            Write-Host "Beendet mit Code $($process.ExitCode). Protokoll und Bericht: $env:LOCALAPPDATA\ZeroTouchWin"
+            Write-Host (Get-ZtText 'app.exit' $process.ExitCode $env:LOCALAPPDATA)
             exit $process.ExitCode
         }
         exit 0
@@ -61,14 +64,14 @@ try {
     Initialize-Zt -Root $PSScriptRoot
 
     if ($FirstLogon -or $Resume) {
-        $Host.UI.RawUI.WindowTitle = 'ZeroTouchWin richtet den PC ein. Bitte nicht schließen.'
+        $Host.UI.RawUI.WindowTitle = (Get-ZtText 'app.setupTitle')
         if ($FirstLogon) { Invoke-ZtFirstLogon } else { Invoke-ZtResume }
         Start-Sleep -Seconds 10
         exit 0
     }
     if ($Undo) { $result = Invoke-ZtUndo }
     elseif ($Preset) {
-        $ids = @((Get-ZtPresets | Where-Object { $_.id -eq $Preset }).actions)
+        $ids = @((Get-ZtPresets | Where-Object { $_.id -eq $presetId }).actions)
         $result = Invoke-ZtRun -ActionIds $ids -DryRun:$DryRun -NoRestorePoint:$NoRestorePoint
     }
     else { Show-ZtWindow; exit 0 }

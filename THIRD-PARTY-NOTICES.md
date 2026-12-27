@@ -1,13 +1,12 @@
-# Hinweise zu übernommenem Code
+# Third-party notices
 
-ZeroTouchWin lädt keinen Code dieser Projekte nach. Einzelne Registry-Werte, App-Kennungen
-und Abläufe wurden daraus übernommen und angepasst. Das Feld `source` in
-`config/actions.json` nennt die Herkunft jeder Aktion. ZeroTouchWin ist mit den Projekten
-nicht verbunden und wird von ihnen nicht unterstützt.
+ZeroTouchWin does not download any code from these projects. Individual registry values, app identifiers and procedures
+were taken from them and adapted. The field `source` in `config/actions.json` names the origin of each action.
+ZeroTouchWin is not affiliated with these projects and not supported by them.
 
 ## Win11Debloat
 
-https://github.com/Raphire/Win11Debloat, Stand 882e88998a467bab6283937b34eb5d275f99078f
+https://github.com/Raphire/Win11Debloat, as of 882e88998a467bab6283937b34eb5d275f99078f
 
 ```text
 MIT License
@@ -36,7 +35,7 @@ SOFTWARE.
 
 ## WinUtil
 
-https://github.com/ChrisTitusTech/winutil, Stand aae45786e58737aa1eb8d6694d20100178a07895
+https://github.com/ChrisTitusTech/winutil, as of aae45786e58737aa1eb8d6694d20100178a07895
 
 ```text
 MIT License
@@ -65,9 +64,9 @@ SOFTWARE.
 
 ## UnattendGenerator
 
-https://github.com/cschneegans/unattend-generator, Stand cd033fc466bf3ba68c0799eda70796cbb4b7114d
+https://github.com/cschneegans/unattend-generator, as of cd033fc466bf3ba68c0799eda70796cbb4b7114d
 
-Vorlage für den Aufbau der Antwortdatei und die Namensregeln.
+Model for the structure of the answer file and the naming rules.
 
 ```text
 MIT License
