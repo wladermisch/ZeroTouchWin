@@ -525,14 +525,15 @@ if ($onWindows) {
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Ohne ISO darf es nicht weitergehen'
         # Falsche ISO: Warnung, Ablehnen hält an, Zustimmen geht weiter.
         $fake = Join-Path $data 'falsch.iso'; 'kein Windows' | Set-Content $fake
-        Set-ZtWizardIso $fake
-        Step-ZtWizard
-        Assert ($script:ZtWizPage -eq 1) 'Während der Prüfung darf es nicht weitergehen'
-        while (-not $script:ZtWizCheck.Job.Done) { Start-Sleep -Milliseconds 20 }
-        Update-ZtWizardCheck
-        Assert ($script:ZtWizCheck.Status -eq 'unknown' -and $wiz.CheckText.Text -match 'Nicht als Original') $wiz.CheckText.Text
         $script:asked = 0
         function Confirm-ZtUnknownIso { $script:asked++; return $script:asked -gt 1 }
+        $script:ZtWizCheck.Status = 'running'
+        $wiz.IsoBox.Text = $fake
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1 -and $script:asked -eq 0) 'Während der Prüfung darf es nicht weitergehen'
+        Set-ZtWizardIso $fake
+        while ($script:ZtWizCheck.Status -eq 'running') { Start-Sleep -Milliseconds 20; Update-ZtWizardCheck }
+        Assert ($script:ZtWizCheck.Status -eq 'unknown' -and $wiz.CheckText.Text -match 'Nicht als Original') $wiz.CheckText.Text
         Step-ZtWizard
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Abgelehnt'
         Step-ZtWizard

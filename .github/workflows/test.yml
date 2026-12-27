@@ -5,6 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - name: Tests in Windows PowerShell 5.1
