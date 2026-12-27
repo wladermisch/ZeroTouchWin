@@ -288,15 +288,11 @@ Test-That 'Temp: löscht nur Altes und folgt keinen Verknüpfungen' {
     $old = (Get-Date).AddDays(-3)
     foreach ($f in "$outside/bleibt.txt", "$temp/alt/a.txt", "$temp/alt.txt") { (Get-Item $f).LastWriteTime = $old }
     foreach ($d in $outside, "$temp/alt", "$temp/gemischt") { [IO.Directory]::SetLastWriteTime($d, $old) }
-    # Auch die Verknüpfung im alten Ordner muss alt sein, sonst bliebe er schon deshalb liegen.
-    $link = Get-Item "$temp/alt/link" -Force
-    if ($onWindows) { $link.LastWriteTime = $old }
-    [IO.Directory]::SetLastWriteTime("$temp/alt", $old)
     function Get-ZtTempFolders { $temp }
     $null = Invoke-ZtTempStep
     Assert (Test-Path "$outside/bleibt.txt") 'Datei außerhalb von Temp gelöscht!'
     Assert (-not (Test-Path "$temp/alt.txt")) 'Alte Datei noch da'
-    if ($onWindows) { Assert (-not (Test-Path "$temp/alt")) 'Alter Ordner noch da' }
+    Assert (-not (Test-Path "$temp/alt")) 'Alter Ordner noch da'
     Assert ((Test-Path "$temp/neu.txt") -and (Test-Path "$temp/gemischt/neu.txt") -and (Test-Path "$temp/link")) 'Zu viel gelöscht'
 }
 Test-That 'Einstellungen speichern und laden, fremde Dateien ablehnen' {
@@ -594,6 +590,7 @@ if ($onWindows) {
     }
     Remove-Item "HKCU:\Software\ZeroTouchWinTest_$PID" -Recurse -Force -ErrorAction SilentlyContinue
 }
-Remove-Item -LiteralPath $data -Recurse -Force
+# Die geladenen WebView2-Dateien bleiben bis zum Prozessende gesperrt.
+Remove-Item -LiteralPath $data -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "`n$script:passed bestanden, $($script:failures.Count) fehlgeschlagen"
 if ($script:failures.Count) { exit 1 }

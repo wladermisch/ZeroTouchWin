@@ -236,7 +236,7 @@ function Invoke-ZtTempStep {
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
             if ($item.LastWriteTime -gt $limit) { continue }
             if ($item.PSIsContainer -and (Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue |
-                    Where-Object { $_.LastWriteTime -gt $limit } | Select-Object -First 1)) { continue }
+                    Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $_.LastWriteTime -gt $limit } | Select-Object -First 1)) { continue }
             # .NET folgt Verknüpfungen beim Löschen nicht, Remove-Item in PowerShell 5.1 unter Umständen schon.
             try {
                 if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName, $true) } else { [IO.File]::Delete($item.FullName) }
