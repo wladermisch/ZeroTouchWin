@@ -246,6 +246,7 @@ Test-That 'Zwei Läufe hintereinander behalten beide Berichte' {
     $first = Invoke-ZtRun -ActionIds 'leer' -NoRestorePoint
     $second = Invoke-ZtRun -ActionIds 'leer' -NoRestorePoint
     Assert ($first.Report -ne $second.Report -and (Test-Path $first.Report) -and (Test-Path $second.Report)) 'Bericht überschrieben'
+    Use-Actions $null
 }
 
 Write-Host 'Installationsmedium'
