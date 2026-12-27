@@ -901,6 +901,28 @@
       ]
     },
     {
+      "id": "driver-nvidia",
+      "category": "drivers",
+      "source": "ZeroTouchWin",
+      "steps": [
+        {
+          "type": "vendor",
+          "vendor": "nvidia"
+        }
+      ]
+    },
+    {
+      "id": "driver-amd",
+      "category": "drivers",
+      "source": "ZeroTouchWin",
+      "steps": [
+        {
+          "type": "vendor",
+          "vendor": "amd"
+        }
+      ]
+    },
+    {
       "id": "prog-firefox",
       "category": "browsers",
       "name": "Firefox",

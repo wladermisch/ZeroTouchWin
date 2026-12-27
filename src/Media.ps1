@@ -12,17 +12,82 @@ $script:ZtEditions = [ordered]@{
     home = @{ Key = 'YTMG3-N6DKC-DKB77-7M9GH-8HVX7' }
     pro  = @{ Key = 'VK7JG-NPHTM-C97JM-9MPGT-3V66T' }
 }
+# Region, übliche Tastatur nach Microsofts Liste (Default Input Profiles) und Zeitzone.
+# Wo die Tastatur keine lateinischen Buchstaben hat, kommt die englische dazu, sonst ließe sich kein WLAN-Passwort tippen.
 $script:ZtRegions = [ordered]@{
     'de-DE' = @{ Keyboard = '0407:00000407'; TimeZone = 'W. Europe Standard Time' }
     'de-AT' = @{ Keyboard = '0c07:00000407'; TimeZone = 'W. Europe Standard Time' }
     'de-CH' = @{ Keyboard = '0807:00000807'; TimeZone = 'W. Europe Standard Time' }
-    'en-GB' = @{ Keyboard = '0809:00000809'; TimeZone = 'GMT Standard Time' }
+    'de-LI' = @{ Keyboard = '1407:00000807'; TimeZone = 'W. Europe Standard Time' }
+    'de-LU' = @{ Keyboard = '1007:00000407'; TimeZone = 'W. Europe Standard Time' }
     'en-US' = @{ Keyboard = '0409:00000409'; TimeZone = 'Eastern Standard Time' }
+    'en-GB' = @{ Keyboard = '0809:00000809'; TimeZone = 'GMT Standard Time' }
+    'en-IE' = @{ Keyboard = '1809:00001809'; TimeZone = 'GMT Standard Time' }
+    'en-AU' = @{ Keyboard = '0c09:00000409'; TimeZone = 'AUS Eastern Standard Time' }
+    'en-CA' = @{ Keyboard = '1009:00000409'; TimeZone = 'Eastern Standard Time' }
+    'en-NZ' = @{ Keyboard = '1409:00001409'; TimeZone = 'New Zealand Standard Time' }
+    'en-IN' = @{ Keyboard = '4009:00004009'; TimeZone = 'India Standard Time' }
+    'en-ZA' = @{ Keyboard = '1c09:00000409'; TimeZone = 'South Africa Standard Time' }
+    'en-SG' = @{ Keyboard = '4809:00000409'; TimeZone = 'Singapore Standard Time' }
+    'fr-FR' = @{ Keyboard = '040c:0000040c'; TimeZone = 'Romance Standard Time' }
+    'fr-BE' = @{ Keyboard = '080c:0000080c'; TimeZone = 'Romance Standard Time' }
+    'fr-CH' = @{ Keyboard = '100c:0000100c'; TimeZone = 'W. Europe Standard Time' }
+    'fr-CA' = @{ Keyboard = '0c0c:00001009'; TimeZone = 'Eastern Standard Time' }
+    'fr-LU' = @{ Keyboard = '140c:0000100c'; TimeZone = 'W. Europe Standard Time' }
+    'nl-NL' = @{ Keyboard = '0413:00020409'; TimeZone = 'W. Europe Standard Time' }
+    'nl-BE' = @{ Keyboard = '0813:00000813'; TimeZone = 'Romance Standard Time' }
+    'it-IT' = @{ Keyboard = '0410:00000410'; TimeZone = 'W. Europe Standard Time' }
+    'it-CH' = @{ Keyboard = '0810:0000100c'; TimeZone = 'W. Europe Standard Time' }
+    'es-ES' = @{ Keyboard = '0c0a:0000040a'; TimeZone = 'Romance Standard Time' }
+    'es-MX' = @{ Keyboard = '080a:0000080a'; TimeZone = 'Central Standard Time (Mexico)' }
+    'es-AR' = @{ Keyboard = '2c0a:0000080a'; TimeZone = 'Argentina Standard Time' }
+    'es-CO' = @{ Keyboard = '240a:0000080a'; TimeZone = 'SA Pacific Standard Time' }
+    'es-CL' = @{ Keyboard = '340a:0000080a'; TimeZone = 'Pacific SA Standard Time' }
+    'pt-PT' = @{ Keyboard = '0816:00000816'; TimeZone = 'GMT Standard Time' }
+    'pt-BR' = @{ Keyboard = '0416:00000416'; TimeZone = 'E. South America Standard Time' }
+    'da-DK' = @{ Keyboard = '0406:00000406'; TimeZone = 'Romance Standard Time' }
+    'sv-SE' = @{ Keyboard = '041d:0000041d'; TimeZone = 'W. Europe Standard Time' }
+    'nb-NO' = @{ Keyboard = '0414:00000414'; TimeZone = 'W. Europe Standard Time' }
+    'fi-FI' = @{ Keyboard = '040b:0000040b'; TimeZone = 'FLE Standard Time' }
+    'is-IS' = @{ Keyboard = '040f:0000040f'; TimeZone = 'Greenwich Standard Time' }
+    'et-EE' = @{ Keyboard = '0425:00000425'; TimeZone = 'FLE Standard Time' }
+    'lv-LV' = @{ Keyboard = '0426:00020426'; TimeZone = 'FLE Standard Time' }
+    'lt-LT' = @{ Keyboard = '0427:00010427'; TimeZone = 'FLE Standard Time' }
+    'pl-PL' = @{ Keyboard = '0415:00000415'; TimeZone = 'Central European Standard Time' }
+    'cs-CZ' = @{ Keyboard = '0405:00000405'; TimeZone = 'Central Europe Standard Time' }
+    'sk-SK' = @{ Keyboard = '041b:0000041b'; TimeZone = 'Central Europe Standard Time' }
+    'hu-HU' = @{ Keyboard = '040e:0000040e'; TimeZone = 'Central Europe Standard Time' }
+    'sl-SI' = @{ Keyboard = '0424:00000424'; TimeZone = 'Central Europe Standard Time' }
+    'hr-HR' = @{ Keyboard = '041a:0000041a'; TimeZone = 'Central European Standard Time' }
+    'ro-RO' = @{ Keyboard = '0418:00010418'; TimeZone = 'GTB Standard Time' }
+    'bg-BG' = @{ Keyboard = '0402:00030402;0409:00000409'; TimeZone = 'FLE Standard Time' }
+    'el-GR' = @{ Keyboard = '0408:00000408;0409:00000409'; TimeZone = 'GTB Standard Time' }
+    'uk-UA' = @{ Keyboard = '0422:00020422;0409:00000409'; TimeZone = 'FLE Standard Time' }
+    'tr-TR' = @{ Keyboard = '041f:0000041f'; TimeZone = 'Turkey Standard Time' }
+    'he-IL' = @{ Keyboard = '040d:0002040d;0409:00000409'; TimeZone = 'Israel Standard Time' }
+    'ja-JP' = @{ Keyboard = '0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}'; TimeZone = 'Tokyo Standard Time' }
+    'ko-KR' = @{ Keyboard = '0412:{A028AE76-01B1-46C2-99C4-ACD9858AE02F}{B5FE1F02-D5F2-4445-9C03-C568F23C99A1}'; TimeZone = 'Korea Standard Time' }
+    'zh-CN' = @{ Keyboard = '0804:{81D4E9C9-1D3B-41BC-9E6C-4B40BF79E35E}{FA550B04-5AD7-411F-A5AC-CA038EC515D7}'; TimeZone = 'China Standard Time' }
+    'zh-TW' = @{ Keyboard = '0404:{B115690A-EA02-48D5-A231-E3578D2FDF80}{B2F9C502-1742-11D4-9790-0080C882687E}'; TimeZone = 'Taipei Standard Time' }
 }
 
 function Get-ZtEditionTitle {
     param([string]$Key)
     switch ($Key) { 'home' { 'Windows 11 Home' } 'pro' { 'Windows 11 Pro' } default { Get-ZtText 'edition.auto' } }
+}
+
+# Name in der eigenen Sprache, so findet ihn jeder ohne Übersetzung.
+function Get-ZtRegionTitle {
+    param([string]$Region)
+    $name = [Globalization.CultureInfo]::GetCultureInfo($Region).NativeName
+    return $name.Substring(0, 1).ToUpper() + $name.Substring(1)
+}
+
+# Länder wie die USA haben mehrere Zeitzonen. Steht dieser PC im selben Land, passt seine am ehesten.
+function Get-ZtRegionTimeZone {
+    param([string]$Region, [string]$Culture = [Globalization.CultureInfo]::CurrentCulture.Name, [string]$Local = [TimeZoneInfo]::Local.Id)
+    if ($Region -eq $Culture -and $Local -match '^(UTC|[A-Z][\w. ()+-]*Time( \(Mexico\))?)$') { return $Local }
+    return $script:ZtRegions[$Region].TimeZone
 }
 
 # Vorschlag passend zu diesem PC: gleiche Region, sonst gleiche Sprache, sonst USA.
@@ -146,7 +211,7 @@ $peLanguage
   <settings pass="specialize">
     <component name="Microsoft-Windows-Shell-Setup" $attr>
       <ComputerName>$computer</ComputerName>
-      <TimeZone>$($region.TimeZone)</TimeZone>
+      <TimeZone>$(Get-ZtRegionTimeZone ([string]$Setup.Region))</TimeZone>
     </component>
     <component name="Microsoft-Windows-Deployment" $attr>
       <RunSynchronous>
@@ -205,8 +270,21 @@ $peLanguage
 
 # --- Auf das Medium schreiben -----------------------------------------------
 
+# Diesen Ordner durchsucht das Windows-Setup selbst, lädt die Treiber und übernimmt sie ins neue Windows.
+function Set-ZtMediaDrivers {
+    param([string]$Path, [string]$DriverFolder)
+    $root = Join-Path $Path '$WinPEDriver$'
+    $own = Join-Path $root 'ZeroTouchWin'
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction Stop }
+    if ($DriverFolder) {
+        $null = New-Item -ItemType Directory -Force -Path $root -ErrorAction Stop
+        Copy-Item -LiteralPath $DriverFolder -Destination $own -Recurse -ErrorAction Stop
+    }
+    elseif ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root -Force }
+}
+
 function Add-ZtToMedia {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds, [string]$DriverFolder)
     $media = Get-ZtMediaInfo $Path
     $xml = New-ZtAnswerFile -Setup $Setup -Media $media
     $null = [xml]$xml # Bricht ab, bevor eine kaputte Datei auf dem Medium landet.
@@ -230,6 +308,7 @@ function Add-ZtToMedia {
     $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds) } | ConvertTo-Json
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $payload 'unattend.json'), $plan, $utf8)
+    Set-ZtMediaDrivers -Path $Path -DriverFolder $DriverFolder
     # Die Antwortdatei zuletzt: Ein halb beschriebener Stick startet so keine Automatik.
     [IO.File]::WriteAllText($answer, $xml, $utf8)
 }
@@ -246,25 +325,30 @@ function Remove-ZtFromMedia {
     $payload = Join-Path $Path $script:ZtPayloadName
     if ((Test-Path -LiteralPath $answer) -and (Test-ZtOwnAnswerFile $answer)) { Remove-Item -LiteralPath $answer -Force -ErrorAction Stop }
     if (Test-Path -LiteralPath $payload) { Remove-Item -LiteralPath $payload -Recurse -Force -ErrorAction Stop }
+    Set-ZtMediaDrivers -Path $Path
     if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $answer)) { Move-Item -LiteralPath $backup -Destination $answer }
 }
 
 function Invoke-ZtMediaJob {
-    param([Parameter(Mandatory)][ValidateSet('usb', 'stick', 'iso', 'clean')][string]$Mode, $Setup, [string[]]$ActionIds, [string]$Path, [string]$OutputIso, [string]$StickKey)
+    param([Parameter(Mandatory)][ValidateSet('usb', 'stick', 'iso', 'clean')][string]$Mode, $Setup, [string[]]$ActionIds, [string]$Path, [string]$OutputIso, [string]$StickKey, [hashtable]$Drivers)
     $ProgressPreference = 'SilentlyContinue'
-    switch ($Mode) {
-        'clean' {
-            Remove-ZtFromMedia $Path
-            Write-Zt (Get-ZtText 'media.removed' $Path) -Level ok -Percent 100
+    try {
+        switch ($Mode) {
+            'clean' {
+                Remove-ZtFromMedia $Path
+                Write-Zt (Get-ZtText 'media.removed' $Path) -Level ok -Percent 100
+            }
+            'usb' {
+                Write-Zt (Get-ZtText 'media.check' $Path) -Percent 5
+                $folder = Save-ZtDrivers -Drivers $Drivers -Architecture (Get-ZtMediaInfo $Path).Architecture
+                Add-ZtToMedia -Path $Path -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
+                Write-Zt (Get-ZtText 'media.usbDone' $Path) -Level ok -Percent 100
+            }
+            'stick' { New-ZtStick -Source $Path -StickKey $StickKey -Setup $Setup -ActionIds $ActionIds -Drivers $Drivers }
+            'iso' { New-ZtIso -Source $Path -Output $OutputIso -Setup $Setup -ActionIds $ActionIds -Drivers $Drivers }
         }
-        'usb' {
-            Write-Zt (Get-ZtText 'media.check' $Path) -Percent 10
-            Add-ZtToMedia -Path $Path -Setup $Setup -ActionIds $ActionIds
-            Write-Zt (Get-ZtText 'media.usbDone' $Path) -Level ok -Percent 100
-        }
-        'stick' { New-ZtStick -Source $Path -StickKey $StickKey -Setup $Setup -ActionIds $ActionIds }
-        'iso' { New-ZtIso -Source $Path -Output $OutputIso -Setup $Setup -ActionIds $ActionIds }
     }
+    finally { Remove-Item -LiteralPath (Get-ZtDriverWork) -Recurse -Force -ErrorAction SilentlyContinue }
     return [pscustomobject]@{ Failed = 0; Changed = 0; Report = $null }
 }
 
@@ -317,7 +401,7 @@ function Mount-ZtIso {
 }
 
 function New-ZtIso {
-    param([string]$Source, [string]$Output, $Setup, [string[]]$ActionIds)
+    param([string]$Source, [string]$Output, $Setup, [string[]]$ActionIds, [hashtable]$Drivers)
     Assert-ZtSetup $Setup
     if ([IO.Path]::GetFullPath($Source) -eq [IO.Path]::GetFullPath($Output)) { throw (Get-ZtText 'iso.overwrite') }
     # Gebraucht werden der entpackte Inhalt und die neue Datei, eventuell auf demselben Laufwerk.
@@ -336,6 +420,7 @@ function New-ZtIso {
         $letter = Mount-ZtIso $Source
 
         $media = Get-ZtMediaInfo "${letter}:\"
+        $folder = Save-ZtDrivers -Drivers $Drivers -Architecture $media.Architecture
         Write-Zt (Get-ZtText 'iso.copy') -Percent 15
         $null = New-Item -ItemType Directory -Force -Path $work
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
@@ -343,7 +428,7 @@ function New-ZtIso {
         if ($LASTEXITCODE -ge 8) { throw (Get-ZtText 'iso.copyFailed' $LASTEXITCODE) }
         if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'iso.cancelled') }
 
-        Add-ZtToMedia -Path $work -Setup $Setup -ActionIds $ActionIds
+        Add-ZtToMedia -Path $work -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
         Write-Zt (Get-ZtText 'iso.build') -Percent 60
         $process = Start-Process -FilePath $tool -ArgumentList (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -WindowStyle Hidden -PassThru
         $null = $process.Handle

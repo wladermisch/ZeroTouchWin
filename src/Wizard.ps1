@@ -12,15 +12,22 @@ function Initialize-ZtWizard {
     foreach ($key in $programs.Keys) { $wiz.Checks[$key] = $programs[$key] }
 
     foreach ($key in $script:ZtEditions.Keys) { Add-ZtComboItem -Box $wiz.EditionBox -Text (Get-ZtEditionTitle $key) -Tag $key }
-    foreach ($key in $script:ZtRegions.Keys) { Add-ZtComboItem -Box $wiz.RegionBox -Text (Get-ZtText "region.$key") -Tag $key }
+    $regions = @($script:ZtRegions.Keys | ForEach-Object { [pscustomobject]@{ Key = $_; Title = Get-ZtRegionTitle $_ } } | Sort-Object Title)
+    foreach ($region in $regions) { Add-ZtComboItem -Box $wiz.RegionBox -Text $region.Title -Tag $region.Key }
     $wiz.EditionBox.SelectedIndex = 0
-    $wiz.RegionBox.SelectedIndex = [array]::IndexOf(@($script:ZtRegions.Keys), (Get-ZtDefaultRegion))
+    $wiz.RegionBox.SelectedIndex = [array]::IndexOf(@($regions | ForEach-Object { $_.Key }), (Get-ZtDefaultRegion))
     Select-ZtWizardPreset 'empfohlen'
     Import-ZtWizardChoices
 
     foreach ($name in 'StickRadio', 'UsbRadio', 'IsoRadio') { $wiz[$name].Add_Checked({ Update-ZtWizardMedium }) }
     foreach ($name in 'AskRadio', 'FixedRadio') { $wiz[$name].Add_Checked({ $script:ZtWiz.UserBox.IsEnabled = [bool]$script:ZtWiz.FixedRadio.IsChecked }) }
     $wiz.UserBox.IsEnabled = [bool]$wiz.FixedRadio.IsChecked
+    $script:ZtWizDrivers = Get-ZtDefaultDrivers
+    $wiz.DriverText.Text = Get-ZtDriverSummary $script:ZtWizDrivers
+    $wiz.DriverButton.Add_Click({
+        $chosen = Show-ZtDriverWindow -Owner $script:ZtWiz.Window -Drivers $script:ZtWizDrivers
+        if ($chosen) { $script:ZtWizDrivers = $chosen; $script:ZtWiz.DriverText.Text = Get-ZtDriverSummary $chosen }
+    })
     $wiz.RefreshButton.Add_Click({ Update-ZtDrives })
     $wiz.StickRefreshButton.Add_Click({ Update-ZtStickList })
     $wiz.IsoButton.Add_Click({
@@ -219,6 +226,7 @@ function Get-ZtWizardSummary {
         (Get-ZtText 'summary.windows' $wiz.EditionBox.SelectedItem.Content $wiz.RegionBox.SelectedItem.Content)
         $(if ($setup.Computer) { (Get-ZtText 'summary.computer' $setup.Computer) } else { (Get-ZtText 'summary.computerRandom') })
         $(if ($setup.AskUser) { (Get-ZtText 'summary.accountAsk') } else { (Get-ZtText 'summary.account' $setup.User) })
+        (Get-ZtText 'summary.drivers' (Get-ZtDriverSummary $script:ZtWizDrivers))
         (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
         $(if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') })
         ''
@@ -265,7 +273,7 @@ function Step-ZtWizard {
     catch { $wiz.ErrorText.Text = $_.Exception.Message; return }
     if ($script:ZtWizPage -lt 6) { Set-ZtWizardPage ($script:ZtWizPage + 1); return }
 
-    $media = @{ Setup = Get-ZtWizardSetup; OutputIso = '' }
+    $media = @{ Setup = Get-ZtWizardSetup; OutputIso = ''; Drivers = $script:ZtWizDrivers }
     if ($wiz.UsbRadio.IsChecked) {
         $mode = 'usb'
         $media.Path = $wiz.DriveBox.SelectedItem.Tag

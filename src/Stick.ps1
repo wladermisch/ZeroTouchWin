@@ -81,7 +81,7 @@ function Initialize-ZtStick {
 }
 
 function New-ZtStick {
-    param([string]$Source, [string]$StickKey, $Setup, [string[]]$ActionIds)
+    param([string]$Source, [string]$StickKey, $Setup, [string[]]$ActionIds, [hashtable]$Drivers)
     Assert-ZtSetup $Setup
     $size = [double](Get-Item -LiteralPath $Source -ErrorAction Stop).Length
     $mounted = $false
@@ -97,8 +97,13 @@ function New-ZtStick {
         $tooBig = @($files | Where-Object { $_.Length -gt $script:ZtWimLimit -and (-not $wim -or $_.FullName -ne $wim.FullName) })
         if ($tooBig.Count) { throw (Get-ZtText 'stick.bigFile' ($tooBig[0].Name)) }
 
+        # Auch das Laden der Treiber kommt vor dem Löschen.
+        $null = Get-ZtStick $StickKey
+        $folder = Save-ZtDrivers -Drivers $Drivers -Architecture $media.Architecture
+        $extra = if ($folder) { [double](Get-ChildItem -LiteralPath $folder -Recurse -File | Measure-Object Length -Sum).Sum } else { 0 }
+
         $stick = Get-ZtStick $StickKey
-        if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + 20MB) { throw (Get-ZtText 'stick.tooSmall' ([math]::Ceiling(1.03 * $size / 1GB))) }
+        if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + $extra + 20MB) { throw (Get-ZtText 'stick.tooSmall' ([math]::Ceiling((1.03 * $size + $extra) / 1GB))) }
         $letters = @(Get-Partition -DiskNumber $stick.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | ForEach-Object { "$($_.DriveLetter):" })
         foreach ($path in $Source, $script:ZtRoot, $script:ZtDataDir) {
             if ($letters -contains (Split-Path $path -Qualifier)) { throw (Get-ZtText 'stick.sourceOnStick') }
@@ -125,7 +130,7 @@ function New-ZtStick {
             $copy = Get-Item -LiteralPath "$to$($file.FullName.Substring($from.Length))" -Force -ErrorAction Stop
             if ($copy.Length -ne $file.Length) { throw (Get-ZtText 'stick.incomplete' $file.Name) }
         }
-        Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds
+        Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
         Write-VolumeCache -DriveLetter $to[0] -ErrorAction Stop
         Write-Zt (Get-ZtText 'stick.done' $to) -Level ok -Percent 100
     }

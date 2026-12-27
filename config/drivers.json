@@ -1,0 +1,23 @@
+{
+  "hardware": [
+    { "id": "intel-vmd", "kind": "storage", "name": "Intel VMD / Rapid Storage (RST)", "ids": ["PCI\\VEN_8086&DEV_9A0B", "PCI\\VEN_8086&DEV_467F", "PCI\\VEN_8086&DEV_A77F", "PCI\\VEN_8086&DEV_7D0B", "PCI\\VEN_8086&DEV_AD0B", "PCI\\VEN_8086&DEV_B06F"] },
+    { "id": "amd-raid", "kind": "storage", "optional": true, "name": "AMD RAID", "ids": ["PCI\\VEN_1022&DEV_B000", "PCI\\VEN_1022&DEV_43BD"] },
+    { "id": "intel-wlan", "kind": "wifi", "name": "Intel Wi-Fi 5 - 7: 9260, 9560, AX200, AX201, AX210, AX211, AX411, BE200, BE201, Killer AX", "ids": ["PCI\\VEN_8086&DEV_2723", "PCI\\VEN_8086&DEV_2725", "PCI\\VEN_8086&DEV_272B", "PCI\\VEN_8086&DEV_51F0", "PCI\\VEN_8086&DEV_7A70", "PCI\\VEN_8086&DEV_2526", "PCI\\VEN_8086&DEV_A370", "PCI\\VEN_8086&DEV_43F0", "PCI\\VEN_8086&DEV_A840"] },
+    { "id": "intel-wlan-alt", "kind": "wifi", "name": "Intel Wireless 3165, 7265, 8265", "ids": ["PCI\\VEN_8086&DEV_24FD", "PCI\\VEN_8086&DEV_095A"] },
+    { "id": "mediatek-6", "kind": "wifi", "name": "MediaTek MT7921, MT7922, AMD RZ608, RZ616", "ids": ["PCI\\VEN_14C3&DEV_7961", "PCI\\VEN_14C3&DEV_7922", "PCI\\VEN_14C3&DEV_0608", "PCI\\VEN_14C3&DEV_0616"] },
+    { "id": "mediatek-7", "kind": "wifi", "name": "MediaTek MT7925, MT7927, AMD RZ717", "ids": ["PCI\\VEN_14C3&DEV_7925", "PCI\\VEN_14C3&DEV_7927", "PCI\\VEN_14C3&DEV_0717"] },
+    { "id": "realtek-wlan-5", "kind": "wifi", "name": "Realtek RTL8821CE, RTL8822BE, RTL8822CE", "ids": ["PCI\\VEN_10EC&DEV_C821", "PCI\\VEN_10EC&DEV_B822", "PCI\\VEN_10EC&DEV_C822"] },
+    { "id": "realtek-8851", "kind": "wifi", "name": "Realtek RTL8851BE", "ids": ["PCI\\VEN_10EC&DEV_B851"] },
+    { "id": "realtek-8852a", "kind": "wifi", "name": "Realtek RTL8852AE", "ids": ["PCI\\VEN_10EC&DEV_8852"] },
+    { "id": "realtek-8852b", "kind": "wifi", "name": "Realtek RTL8852BE", "ids": ["PCI\\VEN_10EC&DEV_B852"] },
+    { "id": "realtek-8852c", "kind": "wifi", "name": "Realtek RTL8852CE", "ids": ["PCI\\VEN_10EC&DEV_C852"] },
+    { "id": "realtek-8922", "kind": "wifi", "name": "Realtek RTL8922AE", "ids": ["PCI\\VEN_10EC&DEV_8922"] },
+    { "id": "qualcomm-6174", "kind": "wifi", "name": "Qualcomm Atheros QCA6174", "ids": ["PCI\\VEN_168C&DEV_003E"] },
+    { "id": "qualcomm-6e", "kind": "wifi", "name": "Qualcomm WCN6855, WCN6856, FastConnect 6900", "ids": ["PCI\\VEN_17CB&DEV_1103"] },
+    { "id": "qualcomm-7", "kind": "wifi", "name": "Qualcomm WCN7850, WCN7851, FastConnect 7800", "ids": ["PCI\\VEN_17CB&DEV_1107"] },
+    { "id": "realtek-lan", "kind": "lan", "name": "Realtek RTL8111, RTL8168, RTL8125, RTL8126, RTL8127", "ids": ["PCI\\VEN_10EC&DEV_8168", "PCI\\VEN_10EC&DEV_8125", "PCI\\VEN_10EC&DEV_8126", "PCI\\VEN_10EC&DEV_8127"] },
+    { "id": "intel-i219", "kind": "lan", "name": "Intel I217, I218, I219", "ids": ["PCI\\VEN_8086&DEV_1A1E", "PCI\\VEN_8086&DEV_550A", "PCI\\VEN_8086&DEV_57A0"] },
+    { "id": "intel-i225", "kind": "lan", "name": "Intel I225, I226, Killer E3100", "ids": ["PCI\\VEN_8086&DEV_15F3", "PCI\\VEN_8086&DEV_125C", "PCI\\VEN_8086&DEV_3100"] },
+    { "id": "marvell-lan", "kind": "lan", "name": "Marvell / Aquantia AQC107, AQC113", "ids": ["PCI\\VEN_1D6A&DEV_D107", "PCI\\VEN_1D6A&DEV_94C0", "PCI\\VEN_1D6A&DEV_14C0"] }
+  ]
+}

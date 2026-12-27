@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync -Language 'de'
@@ -120,7 +120,7 @@ Test-That 'Design: dunkel ist Standard, die Wahl wird gemerkt' {
     Remove-Item (Join-Path $data 'design.txt')
 }
 Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
-    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)'); 'Message' = @('Theme', '(?:\$msg|:ZtMsg)') }
+    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)'); 'Drivers' = @('DriverWindow', '(?:\$drv|:ZtDrv)'); 'Message' = @('Theme', '(?:\$msg|:ZtMsg)') }
     foreach ($window in $files.Keys) {
         [xml]$xaml = (Get-Content (Join-Path $root "ui/$window.xaml") -Raw -Encoding UTF8).Replace('<!--STYLES-->', (Get-Content (Join-Path $root 'ui/Styles.xml') -Raw -Encoding UTF8))
         $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
@@ -143,7 +143,6 @@ Test-That 'Jeder benutzte Text steht im Englischen, keiner ist überflüssig' {
         foreach ($m in [regex]::Matches($text, "(?:Get-ZtText|& \`$text) '([\w.-]+)'|=`"@([\w.-]+)`"|'(tip\.undo\w+)'")) { $used[$m.Groups[1].Value + $m.Groups[2].Value + $m.Groups[3].Value] = 1 }
     }
     foreach ($i in 1..6) { $used["wizard.title$i"] = 1 }
-    foreach ($r in $script:ZtRegions.Keys) { $used["region.$r"] = 1 }
     foreach ($p in Get-ZtPresets) { $used["preset.$($p.id).title"] = 1; $used["preset.$($p.id).text"] = 1 }
     foreach ($a in (Read-ZtJson (Join-Path $root 'config/actions.json')).actions) {
         $used["category.$($a.category)"] = 1; $used["action.$($a.id).text"] = 1
@@ -195,7 +194,7 @@ Test-That 'Windows-Sprache wird erkannt, Unbekanntes wird Englisch, Lücken fül
         Save-ZtLanguage 'weg'; Set-ZtLanguage; Assert ($script:ZtLanguage -eq (Find-ZtLanguage)) 'Gemerkte Sprache gibt es nicht mehr'
     }
     finally { Remove-Item (Join-Path $data 'language.txt') -ErrorAction SilentlyContinue; Set-ZtLanguage 'de' }
-    foreach ($case in @('de-AT', 'de-AT'), @('de-LI', 'de-DE'), @('en-AU', 'en-GB'), @('fr-FR', 'en-US')) { Assert ((Get-ZtDefaultRegion $case[0]) -eq $case[1]) $case[0] }
+    foreach ($case in @('de-AT', 'de-AT'), @('de-BE', 'de-DE'), @('en-JM', 'en-US'), @('fr-FR', 'fr-FR'), @('sw-KE', 'en-US')) { Assert ((Get-ZtDefaultRegion $case[0]) -eq $case[1]) $case[0] }
 }
 
 Write-Host 'Konfiguration'
@@ -210,6 +209,7 @@ Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
                 'task' { Assert ($s.name -and $s.path.EndsWith('\')) $a.id }
                 'appx' { Assert $s.name $a.id }
                 'winget' { Assert ($s.id -match '^[A-Za-z0-9.+_-]+$') $a.id }
+                'vendor' { Assert ($script:ZtVendors[[string]$s.vendor] -and (Get-ZtStepText $s)) $a.id }
                 { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper', 'flowlauncher' } { Assert (Get-ZtStepText $s) $a.id }
                 default { throw "Unbekannte Schrittart in $($a.id)" }
             }
@@ -525,6 +525,133 @@ Test-That 'ISO-Aufruf ist für beide Architekturen richtig' {
     Assert ($a.Contains('-bootdata:1#pEF') -and -not $a.Contains('etfsboot')) $a
 }
 
+Write-Host 'Regionen und Treiber'
+Test-That 'Regionen: Windows kennt jede Kultur, Tastatur und Zeitzone' {
+    Assert ($script:ZtRegions.Count -ge 50)
+    foreach ($region in $script:ZtRegions.Keys) {
+        $r = $script:ZtRegions[$region]
+        $culture = [Globalization.CultureInfo]::GetCultureInfo($region)
+        Assert ($r.Keyboard -match '^[0-9a-f]{4}:([0-9a-f]{8}|(\{[0-9A-F-]{36}\}){2})(;0409:00000409)?$') "$region $($r.Keyboard)"
+        Assert ((Get-ZtRegionTitle $region) -match '[(\uFF08]') $region
+        if (-not $onWindows) { continue }
+        Assert ($r.Keyboard.Substring(0, 4) -eq $culture.LCID.ToString('x4') -or $culture.LCID -eq 0x1000) "$region LCID $($culture.LCID.ToString('x4'))"
+        $null = [TimeZoneInfo]::FindSystemTimeZoneById($r.TimeZone)
+        if ($r.Keyboard -match '^....:([0-9a-f]{8})') { Assert (Test-Path "HKLM:\SYSTEM\CurrentControlSet\Control\Keyboard Layouts\$($Matches[1])") "$region Tastatur" }
+    }
+    Assert ((Get-ZtRegionTimeZone 'en-US' 'en-US' 'Pacific Standard Time') -eq 'Pacific Standard Time') 'Zeitzone dieses PCs'
+    Assert ((Get-ZtRegionTimeZone 'en-US' 'de-DE' 'W. Europe Standard Time') -eq 'Eastern Standard Time') 'Anderes Land'
+    Assert ((Get-ZtRegionTimeZone 'en-US' 'en-US' 'Etc/UTC') -eq 'Eastern Standard Time') 'Unbekannte Zeitzone'
+}
+Test-That 'Hardwareliste: eindeutig, gültige IDs, bekannte Arten' {
+    $all = @(Get-ZtHardware)
+    Assert (@($all.id | Select-Object -Unique).Count -eq $all.Count) 'Doppelte Kennung'
+    $ids = @($all | ForEach-Object { $_.ids })
+    Assert (@($ids | Select-Object -Unique).Count -eq $ids.Count) 'Doppelte Hardware-ID'
+    foreach ($h in $all) { Assert ($h.kind -in 'storage', 'wifi', 'lan' -and $h.name) $h.id; foreach ($id in $h.ids) { Assert ((Get-ZtHardwareIds $id) -ceq $id) $id } }
+    Assert ((Get-ZtHardwareIds "a pci\ven_8086&dev_2725&subsys_00248086&rev_1a, USB\VID_0BDA&PID_B812") -join ' ' -ceq 'PCI\VEN_8086&DEV_2725&SUBSYS_00248086 USB\VID_0BDA&PID_B812') 'IDs aus Text'
+}
+# Nachgebauter Katalog: Paket 1 ist neu, aber nur für ein Notebook. Paket 2 gilt allgemein.
+function New-CatalogRow { param($N, $Title, $Product = 'Windows 11 Client, version 24H2') $g = "0000000$N-0000-0000-0000-000000000000"; "<tr id=`"${g}_R$N`"><td></td><td><a>$Title</a></td><td>$Product</td><td>Drivers</td><td>1/1/2026</td><td>1</td><td><span>1 MB</span> <span>$N</span></td><td></td></tr>" }
+$script:catalogRows = (New-CatalogRow 1 'Nur Notebook') + (New-CatalogRow 1 'Nur Notebook') + (New-CatalogRow 2 'Allgemein &amp; breit') + (New-CatalogRow 3 'Alt' 'Windows 10') + (New-CatalogRow 4 'ARM')
+$script:catalogIds = @{ 1 = 'pci\ven_8086&amp;dev_0001&amp;subsys_11112222'; 2 = 'pci\ven_8086&amp;dev_0001<br>pci\ven_8086&amp;dev_0002'; 4 = 'pci\ven_8086&amp;dev_0001' }
+function Set-CatalogMock {
+    $script:infs = @{ 1 = 'PCI\VEN_8086&DEV_0001&SUBSYS_11112222'; 2 = "PCI\VEN_8086&DEV_0001`nPCI\VEN_8086&DEV_0002" }
+    $script:loaded = @(); $script:offline = $false; $script:badHash = $false
+    function script:Invoke-ZtCatalog {
+        param($Page, $Post)
+        if ($script:offline) { throw 'kein Internet' }
+        if ($Page -like 'Search*') { if ($Page -match 'DEV_FFFF') { return '' } return $script:catalogRows }
+        if ($Page -match 'updateid=0000000(\d)') { return "<span id=`"labelArchitecture_Separator`">Architecture:</span> $(if ($Matches[1] -eq '4') { 'ARM64' } else { 'AMD64' })</div>$($script:catalogIds[[int]$Matches[1]])" }
+        $n = [regex]::Match($Post.updateIDs, 'updateID":"0000000(\d)').Groups[1].Value
+        $bytes = [Text.Encoding]::UTF8.GetBytes($(if ($script:badHash) { 'anders' } else { $n }))
+        $hash = [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($bytes))
+        return "downloadInformation[0].files[0].url = 'https://catalog.s.download.windowsupdate.com/$n.cab';`ndownloadInformation[0].files[0].sha256 = '$hash';"
+    }
+    function script:Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction) $script:loaded += [IO.Path]::GetFileNameWithoutExtension($Uri); [IO.File]::WriteAllText($OutFile, [IO.Path]::GetFileNameWithoutExtension($Uri)) }
+    function script:Expand-ZtCab { param($File, $Folder) $n = [int][IO.File]::ReadAllText($File); [IO.File]::WriteAllText((Join-Path $Folder 'x.inf'), "[Version]`nClass = $(if ($n -eq 9) { 'Extension' } else { 'Net' })`n$($script:infs[$n])", [Text.Encoding]::Unicode) }
+}
+$realFunctions = @{}; foreach ($n in 'Invoke-ZtCatalog', 'Expand-ZtCab') { $realFunctions[$n] = (Get-Command $n).ScriptBlock }
+Set-CatalogMock
+Test-That 'Treibersuche: allgemeiner Treiber vor Notebook-Sonderfall, richtige Architektur, ein Paket für mehrere Geräte' {
+    $found = @(Find-ZtDriver -HardwareId 'PCI\VEN_8086&DEV_0001' -Architecture 'amd64')
+    Assert (($found.Title -join '|') -eq 'Allgemein & breit|Nur Notebook') ($found.Title -join '|')
+    Assert ((Find-ZtDriver -HardwareId 'PCI\VEN_8086&DEV_0001' -Architecture 'arm64').Title -eq 'ARM') 'ARM'
+    $folder = Save-ZtDrivers -Drivers @{ Ids = 'PCI\VEN_8086&DEV_0001', 'PCI\VEN_8086&DEV_0002' } -Architecture 'amd64'
+    Assert (($script:loaded -join ',') -eq '2') "Geladen: $($script:loaded -join ',')"
+    Assert (@(Get-ChildItem $folder -Recurse -Filter *.inf).Count -eq 1 -and @(Get-ChildItem $folder -Recurse -Filter *.cab).Count -eq 0) 'Inhalt'
+    Remove-Item $folder -Recurse
+}
+Test-That 'Treiber: Pakete, die das Gerät doch nicht kennen, falsche Prüfsummen und fremde Adressen werden verworfen' {
+    $script:infs[2] = 'PCI\VEN_9999&DEV_9999'; $script:loaded = @()
+    $folder = Save-ZtDrivers -Drivers @{ Ids = @('PCI\VEN_8086&DEV_0001') } -Architecture 'amd64'
+    Assert (($script:loaded -join ',') -eq '2,1' -and (Get-ChildItem $folder).Name -eq '00000001') ($script:loaded -join ',')
+    Remove-Item $folder -Recurse; Set-CatalogMock
+    $script:badHash = $true; Assert-Throws { Save-ZtDrivers -Drivers @{ Ids = @('PCI\VEN_8086&DEV_0001') } -Architecture 'amd64' } 'Falsche Prüfsumme'
+    Assert (@(Get-ChildItem (Get-ZtDriverWork) -Recurse -File).Count -eq 0) 'Rest der falschen Datei'
+    foreach ($url in 'http://catalog.s.download.windowsupdate.com/a.cab', 'https://evil-windowsupdate.com/a.cab', 'https://download.windowsupdate.com/a.exe') { Assert (-not (ConvertFrom-ZtCatalogDownload "files[0].url = '$url'; files[0].sha256 = 'AA=='")) $url }
+    Set-CatalogMock
+}
+Test-That 'Treiber: ohne Auswahl passiert nichts, ohne Internet Abbruch, einzelne Lücken nur Warnung' {
+    Assert (-not (Save-ZtDrivers -Drivers @{ Hardware = @(); Ids = @(); Folders = @(); ThisPc = $false } -Architecture 'amd64') -and -not (Save-ZtDrivers -Drivers $null)) 'Leere Auswahl'
+    Assert (Save-ZtDrivers -Drivers @{ Ids = 'PCI\VEN_8086&DEV_0001', 'PCI\VEN_8086&DEV_FFFF' } -Architecture 'amd64') 'Lücke'
+    $script:offline = $true; Assert-Throws { Save-ZtDrivers -Drivers @{ Ids = @('PCI\VEN_8086&DEV_0001') } -Architecture 'amd64' } 'Ohne Internet'
+    Set-CatalogMock; Remove-Item (Get-ZtDriverWork) -Recurse
+}
+Test-That 'Treiber landen im Ordner des Setups, fremde Treiber bleiben, Entfernen räumt nur eigene auf' {
+    New-TestMedia
+    $foreign = Join-Path $media '$WinPEDriver$/fremd'; $null = New-Item -ItemType Directory -Force $foreign; 'x' | Set-Content "$foreign/a.inf"
+    $own = Join-Path $data 'eigener treiber'; $null = New-Item -ItemType Directory -Force "$own/unter"; 'x' | Set-Content "$own/unter/b.inf"
+    $drivers = @{ Hardware = @(); Ids = @('PCI\VEN_8086&DEV_0001'); Folders = @($own); ThisPc = $false }
+    foreach ($i in 1..2) { $null = Invoke-ZtMediaJob -Mode usb -Path $media -Setup $setup -ActionIds 'app-bing' -Drivers $drivers }
+    $target = Join-Path $media '$WinPEDriver$'
+    foreach ($f in 'ZeroTouchWin/00000002/x.inf', 'ZeroTouchWin/eigene_1/unter/b.inf', 'fremd/a.inf') { Assert (Test-Path -LiteralPath (Join-Path $target $f)) $f }
+    Assert (-not (Test-Path (Get-ZtDriverWork))) 'Arbeitsordner bleibt liegen'
+    $null = Invoke-ZtMediaJob -Mode clean -Path $media
+    Assert ((Get-ChildItem -LiteralPath $target).Name -eq 'fremd') 'Entfernen'
+    Remove-Item -LiteralPath "$own/unter/b.inf"; Assert-Throws { Assert-ZtDriverFolder $own } 'Ordner ohne INF'
+}
+Test-That 'Grafikprogramme: nur bei passender Hardware, nicht doppelt, sonst Setup auf dem Desktop' {
+    $script:pnp = @(); $script:vendorThere = $false; $script:started = 0; $script:afterRun = $true
+    function Get-CimInstance { param($ClassName, $ErrorAction) $script:pnp }
+    function New-Device { param($Id, $Class, $Compatible) [pscustomobject]@{ PNPDeviceID = $Id; PNPClass = $Class; CompatibleID = @($Compatible) } }
+    $script:pnp = @(New-Device 'PCI\VEN_10DE&DEV_1\1' $null 'PCI\VEN_10DE', 'PCI\CC_0302'); Assert ((Test-ZtVendorHardware 'nvidia') -and -not (Test-ZtVendorHardware 'amd')) 'NVIDIA ohne Treiber'
+    $script:pnp = @(New-Device 'PCI\VEN_10DE&DEV_2\1' 'MEDIA' 'PCI\CC_0403'); Assert (-not (Test-ZtVendorHardware 'nvidia')) 'Nur Ton'
+    $script:pnp = @(New-Device 'PCI\VEN_1002&DEV_2\1' 'Display' ''); Assert ((Test-ZtVendorHardware 'amd') -and -not (Test-ZtVendorHardware 'nvidia')) 'Radeon'
+    $script:pnp = @(New-Device 'PCI\VEN_1022&DEV_2\1' 'System' ''); Assert (Test-ZtVendorHardware 'amd') 'Ryzen'
+    $script:pnp = @(New-Device 'ACPI\AuthenticAMD\1' 'Processor' ''); Assert (-not (Test-ZtVendorHardware 'amd')) 'VM auf AMD'
+    $step = [pscustomobject]@{ type = 'vendor'; vendor = 'amd' }
+    Assert ((Invoke-ZtStep $step) -eq 'unchanged') 'Ohne Hardware'
+    $script:pnp = @(New-Device 'PCI\VEN_1002&DEV_2\1' 'Display' '')
+    function Test-ZtVendorInstalled { param($Vendor) $script:vendorThere }
+    function Save-ZtVendorSetup { param($Vendor) $f = Join-Path $data 'amd.exe'; 'x' | Set-Content $f; $f }
+    function Start-Process { param($FilePath, $ArgumentList, [switch]$PassThru) $script:started++; $script:vendorThere = $script:afterRun; $p = [pscustomobject]@{}; $p | Add-Member ScriptMethod WaitForExit { param($ms) $true }; $p }
+    function Get-Process { param($Name, $ErrorAction) }
+    function Get-ZtVendorManualPath { param($Name) Join-Path $data "$Name Setup.exe" }
+    $script:afterRun = $true
+    Assert ((Invoke-ZtStep $step) -eq 'ok' -and (Invoke-ZtStep $step) -eq 'unchanged' -and $script:started -eq 1) 'Installation'
+    # Klappt es nicht von allein, bleibt genau ein Versuch und das Setup liegt bereit.
+    $script:vendorThere = $false; $script:afterRun = $false
+    Assert ((Invoke-ZtStep $step) -eq 'ok' -and (Test-Path (Get-ZtVendorManualPath 'AMD Software')) -and (Invoke-ZtStep $step) -eq 'unchanged' -and $script:started -eq 2) 'Desktop'
+}
+Test-That 'Erste Anmeldung: Treiberprogramme warten wie Programme auf Internet' {
+    foreach ($id in 'prog-vlc', 'driver-nvidia') { Assert (Test-ZtNeedsInternet $id) $id }
+    foreach ($id in 'app-bing', 'ui-dunkel') { Assert (-not (Test-ZtNeedsInternet $id)) $id }
+}
+foreach ($n in $realFunctions.Keys) { Set-Item "function:script:$n" $realFunctions[$n] }
+Remove-Item function:script:Invoke-WebRequest -ErrorAction SilentlyContinue
+if ($onWindows) {
+    Test-That 'Echt: Treiber aus dem Katalog von Microsoft laden und entpacken' {
+        $folder = Save-ZtDrivers -Drivers @{ Hardware = 'intel-vmd', 'realtek-lan', 'intel-i225'; Ids = @(); Folders = @(); ThisPc = $true } -Architecture 'amd64'
+        $names = @(Get-ChildItem $folder -Recurse -Filter *.inf | ForEach-Object { $_.Name })
+        Assert ($names -contains 'iaStorVD.inf' -and @($names -like 'rt*').Count -and $names -contains 'e2fn.inf') ($names -join ', ')
+        foreach ($cat in Get-ChildItem $folder -Recurse -Filter *.cat) { Assert ([string](Get-AuthenticodeSignature $cat.FullName).Status -eq 'Valid') "Signatur $($cat.Name)" }
+        Remove-Item $folder -Recurse -Force
+    }
+    Test-That 'Echt: AMD und NVIDIA liefern signierte Programme' {
+        foreach ($vendor in 'amd', 'nvidia') { $f = Save-ZtVendorSetup $vendor; Write-Host "        $(Split-Path $f -Leaf), $([int]((Get-Item $f).Length / 1MB)) MB"; Remove-Item $f }
+    }
+}
+
 Write-Host 'Erste Anmeldung'
 $script:ran = @(); $script:online = $true; $script:broken = @(); $script:taskOn = $false; $script:account = 0; $script:restarts = 0
 $realRun = ${function:Invoke-ZtRun}
@@ -811,6 +938,16 @@ if ($onWindows) {
         $wiz.IsoBox.Text = 'C:\x.iso'; Step-ZtWizard
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text -match 'Stick') $wiz.ErrorText.Text
         $wiz.StickBox.SelectedIndex = 0
+        # Treiberfenster: Suche, eigene Hardware-ID, Übernahme in den Auftrag
+        Initialize-ZtDriverWindow (Get-ZtDefaultDrivers)
+        $drv = $script:ZtDrv
+        Assert ($drv.Checks['intel-vmd'].IsChecked -and -not $drv.Checks['amd-raid'].IsChecked) 'Vorauswahl'
+        $drv.SearchBox.Text = 'ax211'
+        Assert ((@($drv.Checks.Keys | Where-Object { [string]$drv.Checks[$_].Visibility -eq 'Visible' }) -join ',') -eq 'intel-wlan') 'Suche AX211'
+        $drv.IdBox.Text = 'quatsch'; Assert-Throws { Read-ZtDriverWindow } 'Ungültige Hardware-ID'
+        foreach ($check in $drv.Checks.Values) { $check.IsChecked = $false }
+        $drv.Checks['realtek-lan'].IsChecked = $true; $drv.IdBox.Text = 'pci\ven_1234&dev_abcd'
+        $script:ZtWizDrivers = Read-ZtDriverWindow
         1..5 | ForEach-Object { Step-ZtWizard }
         Assert ($script:ZtWizPage -eq 6 -and $wiz.SummaryText.Text -match 'Teststick.*GELÖSCHT') $wiz.SummaryText.Text
         function Confirm-ZtErase { $false }
@@ -819,6 +956,8 @@ if ($onWindows) {
         function Confirm-ZtErase { $true }
         Step-ZtWizard
         Assert ($script:ZtWizResult.Mode -eq 'stick' -and $script:ZtWizResult.Media.StickKey -eq 'k9' -and $script:ZtWizResult.Media.Path -eq 'C:\x.iso')
+        $chosen = $script:ZtWizResult.Media.Drivers
+        Assert (($chosen.Hardware -join ',') -eq 'realtek-lan' -and ($chosen.Ids -join ',') -ceq 'PCI\VEN_1234&DEV_ABCD') 'Treiber im Auftrag'
     }
     Test-That 'Willkommensfenster: prüft den Namen und übernimmt die Wünsche' {
         Initialize-ZtWelcome -ActionIds 'app-bing', 'ui-dunkel', 'prog-vlc', 'prog-7zip'

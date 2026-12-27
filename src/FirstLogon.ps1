@@ -9,10 +9,21 @@ function Test-ZtInternet {
         Where-Object { $_.IPv4Connectivity -eq 'Internet' -or $_.IPv6Connectivity -eq 'Internet' })
 }
 
+# Öffnet die WLAN-Liste, damit man am neuen PC nicht danach suchen muss.
+function Show-ZtNetworks {
+    if (-not (Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { [string]$_.PhysicalMediaType -like '*802.11*' })) { return }
+    try { Start-Process 'ms-availablenetworks:' -ErrorAction Stop } catch { Write-Zt $_.Exception.Message }
+}
+
+function Test-ZtNeedsInternet { param([string]$Id) return $Id -match '^(prog|driver)-' }
+
 function Wait-ZtInternet {
     param([int]$Minutes)
     $end = (Get-Date).AddMinutes($Minutes)
-    if (-not (Test-ZtInternet)) { Write-Zt (Get-ZtText 'first.wait' $Minutes) -Level warn }
+    if (-not (Test-ZtInternet)) {
+        Write-Zt (Get-ZtText 'first.wait' $Minutes) -Level warn
+        Show-ZtNetworks
+    }
     while (-not (Test-ZtInternet)) {
         if ((Get-Date) -ge $end) { return $false }
         Start-Sleep -Seconds 5
@@ -78,8 +89,8 @@ function Invoke-ZtFirstLogon {
     if ($plan.askUser) { Invoke-ZtUserSetup $plan; return }
     Remove-ZtSetupAccount -Name $plan.setupAccount
     $ids = @($plan.actions)
-    $programs = @($ids | Where-Object { $_ -like 'prog-*' })
-    $settings = @($ids | Where-Object { $_ -notlike 'prog-*' })
+    $programs = @($ids | Where-Object { (Test-ZtNeedsInternet $_) })
+    $settings = @($ids | Where-Object { -not (Test-ZtNeedsInternet $_) })
     # Windows lädt manche Werbe-Apps erst nach der ersten Anmeldung nach, deshalb ein zweiter Durchgang.
     $apps = @($ids | Where-Object { $_ -like 'app-*' })
 
@@ -105,9 +116,9 @@ function Invoke-ZtResume {
     # Zähler vorher speichern, sonst liefe ein Absturz endlos weiter.
     Set-ZtPending -ActionIds $ids -Attempt $attempt -AccountOpen ([bool]$pending.accountOpen)
 
-    $settings = @($ids | Where-Object { $_ -notlike 'prog-*' })
+    $settings = @($ids | Where-Object { -not (Test-ZtNeedsInternet $_) })
     if ($settings.Count) { $null = Invoke-ZtRun -ActionIds $settings -NoRestorePoint }
-    $missing = @(Invoke-ZtPrograms -ActionIds @($ids | Where-Object { $_ -like 'prog-*' }) -WaitMinutes 10)
+    $missing = @(Invoke-ZtPrograms -ActionIds @($ids | Where-Object { (Test-ZtNeedsInternet $_) }) -WaitMinutes 10)
 
     if ($pending.accountOpen) { Complete-ZtAccount }
 

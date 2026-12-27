@@ -54,7 +54,9 @@
         "ui-dieserpc",
         "sys-langepfade",
         "sys-dienste",
-        "sys-temp"
+        "sys-temp",
+        "driver-nvidia",
+        "driver-amd"
       ]
     },
     {
@@ -90,6 +92,8 @@
         "sys-langepfade",
         "sys-dienste",
         "sys-temp",
+        "driver-nvidia",
+        "driver-amd",
         "app-onedrive",
         "priv-wpbt",
         "ui-versteckt",

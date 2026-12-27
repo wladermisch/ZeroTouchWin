@@ -21,3 +21,11 @@ jobs:
           name: fenster
           path: shots
           retention-days: 7
+  experiment:
+    runs-on: windows-latest
+    timeout-minutes: 9
+    strategy: { fail-fast: false, matrix: { was: [drivers, nvidia, amd] } }
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\Experiment.ps1 ${{ matrix.was }}
