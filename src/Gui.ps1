@@ -8,6 +8,9 @@ function Import-ZtWindow {
     [xml]$xaml = $text.Replace('<!--STYLES-->', $styles)
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
     $ui = @{ Window = $window; Checks = @{} }
+    Set-ZtTheme $window (Get-ZtTheme)
+    # Erst jetzt gibt es ein Fenster, dessen Titelleiste sich färben lässt.
+    $window.Add_SourceInitialized({ param($sender) Set-ZtTitleBar $sender })
     foreach ($node in $xaml.SelectNodes('//*[@Name]')) {
         $name = $node.GetAttribute('Name')
         $ui[$name] = $window.FindName($name)
@@ -16,12 +19,12 @@ function Import-ZtWindow {
 }
 
 function New-ZtText {
-    param([string]$Text, [double]$Size = 13, [string]$Color = '#1B1F24', [string]$Weight = 'Normal')
+    param([string]$Text, [double]$Size = 13, [string]$Color = 'Text', [string]$Weight = 'Normal')
     $block = New-Object Windows.Controls.TextBlock
     $block.Text = $Text
     $block.FontSize = $Size
     $block.FontWeight = $Weight
-    $block.Foreground = $Color
+    Set-ZtTextColor $block $Color
     $block.TextWrapping = 'Wrap'
     return $block
 }
@@ -39,7 +42,7 @@ function Add-ZtActionList {
         foreach ($action in ($Actions | Where-Object { $_.category -eq $category })) {
             $content = New-Object Windows.Controls.StackPanel
             $null = $content.Children.Add((New-ZtText -Text $action.title))
-            if (-not $Compact) { $null = $content.Children.Add((New-ZtText -Text $action.description -Size 12 -Color '#5A6472')) }
+            if (-not $Compact) { $null = $content.Children.Add((New-ZtText -Text $action.description -Size 12 -Color 'Muted')) }
             $check = New-Object Windows.Controls.CheckBox
             $check.Content = $content
             $check.Margin = '0,4,12,6'
@@ -151,7 +154,7 @@ function Receive-ZtEvents {
     if ($script:ZtJob.Error) {
         $ui.LogBox.AppendText("✗ $($script:ZtJob.Error)`r`n")
         $ui.LogBox.ScrollToEnd()
-        $null = [Windows.MessageBox]::Show($ui.Window, $script:ZtJob.Error, 'ZeroTouchWin', 'OK', 'Error')
+        $null = Show-ZtMessage -Owner $ui.Window -Text $script:ZtJob.Error
     }
     elseif ($script:ZtJob.Result) {
         if ($script:ZtJob.Result.Report) { $ui.ReportButton.Visibility = 'Visible' }
@@ -170,6 +173,8 @@ function Initialize-ZtWindow {
     $script:ZtTimer.Interval = [TimeSpan]::FromMilliseconds(150)
     $script:ZtTimer.Add_Tick({ Receive-ZtEvents })
 
+    $ui.ThemeButton.Content = if ($ui.Window.Tag -eq 'dark') { 'Helles Design' } else { 'Dunkles Design' }
+    $ui.ThemeButton.Add_Click({ Switch-ZtTheme })
     $ui.MinimalButton.Add_Click({ Select-ZtPreset 'minimal' })
     $ui.RecommendedButton.Add_Click({ Select-ZtPreset 'empfohlen' })
     $ui.ThoroughButton.Add_Click({ Select-ZtPreset 'gruendlich' })
@@ -191,7 +196,7 @@ function Initialize-ZtWindow {
         $dry = [bool]$script:ZtUi.DryRunCheck.IsChecked
         if (-not $dry) {
             $text = "$($ids.Count) Aktionen jetzt ausführen?`n`nEinstellungen lassen sich später zurücksetzen. Entfernte Apps gibt es bei Bedarf wieder im Microsoft Store."
-            if ([Windows.MessageBox]::Show($script:ZtUi.Window, $text, 'ZeroTouchWin', 'YesNo', 'Question') -ne 'Yes') { return }
+            if (-not (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes 'Ausführen')) { return }
         }
         Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked)
     })
@@ -206,22 +211,30 @@ function Initialize-ZtWindow {
     })
     $ui.UndoButton.Add_Click({
         $text = "Alle Einstellungen des letzten Laufs zurücksetzen?`n`nEntfernte Apps und installierte Programme sind davon nicht betroffen."
-        if ([Windows.MessageBox]::Show($script:ZtUi.Window, $text, 'ZeroTouchWin', 'YesNo', 'Question') -eq 'Yes') { Start-ZtWorker -Mode undo }
+        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes 'Zurücksetzen') { Start-ZtWorker -Mode undo }
     })
     $ui.ReportButton.Add_Click({ Start-Process -FilePath $script:ZtJob.Result.Report })
     $ui.RestartButton.Add_Click({
-        if ([Windows.MessageBox]::Show($script:ZtUi.Window, 'Windows jetzt neu starten? Bitte vorher alles speichern.', 'ZeroTouchWin', 'YesNo', 'Question') -eq 'Yes') { Restart-Computer }
+        if (Show-ZtMessage -Owner $script:ZtUi.Window -Text 'Windows jetzt neu starten? Bitte vorher alles speichern.' -Yes 'Neu starten' -Danger) { Restart-Computer }
     })
     $ui.Window.Add_Closing({
         param($sender, $eventArgs)
         if ($script:ZtJob -and -not $script:ZtJob.Done) {
             $eventArgs.Cancel = $true
-            $null = [Windows.MessageBox]::Show($script:ZtUi.Window, 'ZeroTouchWin arbeitet noch. Bitte warten oder zuerst abbrechen.', 'ZeroTouchWin', 'OK', 'Information')
+            $null = Show-ZtMessage -Owner $script:ZtUi.Window -Text 'ZeroTouchWin arbeitet noch. Bitte warten oder zuerst abbrechen.'
         }
     })
 
     Select-ZtPreset 'empfohlen'
     Set-ZtBusy $false
+}
+
+function Switch-ZtTheme {
+    $ui = $script:ZtUi
+    $theme = if ($ui.Window.Tag -eq 'dark') { 'light' } else { 'dark' }
+    Set-ZtTheme $ui.Window $theme
+    Save-ZtTheme $theme
+    $ui.ThemeButton.Content = if ($theme -eq 'dark') { 'Helles Design' } else { 'Dunkles Design' }
 }
 
 function Show-ZtWindow {

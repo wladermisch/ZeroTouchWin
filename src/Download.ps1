@@ -78,6 +78,8 @@ function Initialize-ZtDownload {
         param($sender, $e)
         if (-not $e.IsSuccess) { Set-ZtDownloadError "Das Browserfenster startet nicht: $($e.InitializationException.Message)"; return }
         $core = $script:ZtDlWeb.CoreWebView2
+        # Wirkt nur, soweit die Seite selbst ein dunkles Design anbietet.
+        $core.Profile.PreferredColorScheme = if ($script:ZtDl.Window.Tag -eq 'dark') { 'Dark' } else { 'Light' }
         $core.Add_DownloadStarting({ param($sender, $e) Start-ZtIsoDownload $e })
         # Links in neuen Fenstern bleiben in diesem hier.
         $core.Add_NewWindowRequested({
@@ -109,7 +111,7 @@ function Initialize-ZtDownload {
         param($sender, $e)
         $state = $script:ZtDlState
         if ($state.Operation -and -not $state.Result) {
-            if ([Windows.MessageBox]::Show($script:ZtDl.Window, 'Download wirklich abbrechen?', 'ZeroTouchWin', 'YesNo', 'Question', 'No') -ne 'Yes') { $e.Cancel = $true; return }
+            if (-not (Show-ZtMessage -Owner $script:ZtDl.Window -Text 'Download wirklich abbrechen?' -Yes 'Download abbrechen' -No 'Weiter laden' -Danger)) { $e.Cancel = $true; return }
             $state.Operation.Cancel()
         }
         $script:ZtDlTimer.Stop()

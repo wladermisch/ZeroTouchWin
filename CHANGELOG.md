@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.0
+
+- Dunkles Design für alle Fenster, von Anfang an aktiv und auf hell umschaltbar
+- Das Willkommensfenster zeigt das gewählte Design sofort
+
 ## 0.3.0
 
 - Startfähigen USB-Stick direkt aus der Windows-ISO erstellen, ohne Rufus oder Media Creation Tool

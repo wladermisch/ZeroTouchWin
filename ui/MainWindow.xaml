@@ -1,7 +1,7 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ZeroTouchWin" Width="1080" Height="860" MinWidth="880" MinHeight="600"
-        WindowStartupLocation="CenterScreen" Background="#F4F6F8" FontFamily="Segoe UI" FontSize="13">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Window}" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Text}">
   <Window.Resources>
     <!--STYLES-->
   </Window.Resources>
@@ -20,11 +20,11 @@
 
     <ScrollViewer Grid.Row="0" Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Name="SidePanel" Margin="0,0,8,0">
-        <TextBlock Text="ZeroTouchWin" FontSize="26" FontWeight="SemiBold" Foreground="#1B1F24"/>
-        <TextBlock Text="Windows 11, sauber eingerichtet" Foreground="#5A6472" Margin="0,0,0,16"/>
+        <TextBlock Text="ZeroTouchWin" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
+        <TextBlock Text="Windows 11, sauber eingerichtet" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
 
-        <Button Name="WizardButton" Content="Stick oder ISO erstellen ..." Background="#E8F1FB" BorderBrush="#0B6BCB" Margin="0,0,0,4"/>
-        <TextBlock Text="Installiert Windows auf anderen PCs automatisch und sauber." TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,20"/>
+        <Button Name="WizardButton" Content="Stick oder ISO erstellen ..." Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Margin="0,0,0,4"/>
+        <TextBlock Text="Installiert Windows auf anderen PCs automatisch und sauber." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,20"/>
 
         <TextBlock Text="Diesen PC aufräumen" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
         <Button Name="RecommendedButton" Content="Empfohlen" Margin="0,0,0,6"/>
@@ -36,7 +36,7 @@
           <Button Name="LoadButton" Content="Laden ..." ToolTip="Einstellungen aus einer Datei laden"/>
           <Button Name="SaveButton" Grid.Column="2" Content="Speichern ..." ToolTip="Einstellungen in einer Datei speichern"/>
         </Grid>
-        <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,16"/>
+        <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
 
         <CheckBox Name="RestoreCheck" IsChecked="True" Content="Wiederherstellungspunkt" Margin="0,0,0,8"/>
         <CheckBox Name="DryRunCheck" Content="Nur Vorschau" Margin="0,0,0,16"/>
@@ -44,19 +44,20 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="0" Grid.Column="2" Background="#FFFFFF" BorderBrush="#DDE1E6" BorderThickness="1" CornerRadius="4">
+    <Border Grid.Row="0" Grid.Column="2" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Name="ActionList" Margin="16,2,16,12"/>
       </ScrollViewer>
     </Border>
 
-    <ProgressBar Name="Progress" Grid.Row="1" Grid.ColumnSpan="3" Height="6" Margin="0,16,0,8" Foreground="#0B6BCB" BorderThickness="0" Background="#DDE1E6"/>
+    <ProgressBar Name="Progress" Grid.Row="1" Grid.ColumnSpan="3" Height="6" Margin="0,16,0,8"/>
     <TextBox Name="LogBox" Grid.Row="2" Grid.ColumnSpan="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-             Background="#FFFFFF" BorderBrush="#DDE1E6" Padding="8" FontFamily="Consolas" FontSize="12"/>
+             Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" Padding="8" FontFamily="Consolas" FontSize="12"/>
     <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,14,0,0" LastChildFill="False">
+      <Button Name="ThemeButton" DockPanel.Dock="Left" Content="Helles Design" Margin="0,0,8,0"/>
       <Button Name="ReportButton" DockPanel.Dock="Left" Content="Bericht öffnen" Visibility="Collapsed" Margin="0,0,8,0"/>
       <Button Name="RestartButton" DockPanel.Dock="Left" Content="Neu starten" Visibility="Collapsed"/>
-      <Button Name="StartButton" DockPanel.Dock="Right" Content="Starten" Background="#0B6BCB" Foreground="#FFFFFF" BorderBrush="#0B6BCB" FontWeight="SemiBold" MinWidth="190"/>
+      <Button Name="StartButton" DockPanel.Dock="Right" Content="Starten" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold" MinWidth="190"/>
       <Button Name="CancelButton" DockPanel.Dock="Right" Content="Abbrechen" Visibility="Collapsed" MinWidth="190"/>
     </DockPanel>
   </Grid>

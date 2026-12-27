@@ -3,7 +3,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand (0.3):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.4):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
@@ -64,6 +64,8 @@ Profil wählen, Auswahl prüfen, starten. „Nur Vorschau“ zeigt alles, ohne e
 
 Über „Speichern“ und „Laden“ lässt sich die Auswahl als Datei sichern und weitergeben, auch im Assistenten.
 Benutzer- und PC-Name stehen nicht darin.
+
+Das Programm startet im dunklen Design. Unten links lässt es sich auf hell umschalten, die Wahl wird gemerkt.
 
 Ohne Fenster:
 

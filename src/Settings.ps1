@@ -39,7 +39,7 @@ function Save-ZtSettingsDialog {
     $dialog.FileName = 'ZeroTouchWin-Einstellungen.json'
     if (-not $dialog.ShowDialog($Owner)) { return }
     try { Export-ZtSettings -Path $dialog.FileName -ActionIds $ActionIds -Setup $Setup }
-    catch { $null = [Windows.MessageBox]::Show($Owner, $_.Exception.Message, 'ZeroTouchWin', 'OK', 'Warning') }
+    catch { $null = Show-ZtMessage -Owner $Owner -Text $_.Exception.Message }
 }
 
 function Open-ZtSettingsDialog {
@@ -51,9 +51,9 @@ function Open-ZtSettingsDialog {
     try {
         $settings = Import-ZtSettings $dialog.FileName
         if ($settings.Unknown.Count) {
-            $null = [Windows.MessageBox]::Show($Owner, "$($settings.Unknown.Count) Einstellungen kennt diese Version nicht, sie werden ausgelassen.", 'ZeroTouchWin', 'OK', 'Information')
+            $null = Show-ZtMessage -Owner $Owner -Text "$($settings.Unknown.Count) Einstellungen kennt diese Version nicht, sie werden ausgelassen."
         }
         return $settings
     }
-    catch { $null = [Windows.MessageBox]::Show($Owner, $_.Exception.Message, 'ZeroTouchWin', 'OK', 'Warning') }
+    catch { $null = Show-ZtMessage -Owner $Owner -Text $_.Exception.Message }
 }

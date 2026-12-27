@@ -50,7 +50,7 @@ function Initialize-ZtWizard {
     $wiz.CleanButton.Add_Click({
         $item = $script:ZtWiz.DriveBox.SelectedItem
         if (-not $item) { return }
-        if ([Windows.MessageBox]::Show($script:ZtWiz.Window, "ZeroTouchWin von $($item.Tag) entfernen? Der normale Installationsstick bleibt erhalten.", 'ZeroTouchWin', 'YesNo', 'Question') -eq 'Yes') {
+        if (Show-ZtMessage -Owner $script:ZtWiz.Window -Text "ZeroTouchWin von $($item.Tag) entfernen? Der normale Installationsstick bleibt erhalten." -Yes 'Entfernen') {
             $script:ZtWizResult = @{ Mode = 'clean'; Ids = @(); Media = @{ Path = $item.Tag } }
             $script:ZtWiz.Window.Close()
         }
@@ -118,7 +118,7 @@ function Set-ZtWizardIso {
 function Update-ZtWizardCheck {
     $wiz = $script:ZtWiz
     $check = $script:ZtWizCheck
-    $wiz.CheckText.Foreground = '#5A6472'
+    Set-ZtTextColor $wiz.CheckText 'Muted'
     if (-not $check.Job.Done) {
         $wiz.CheckProgress.Value = $check.Job.Percent
         $wiz.CheckText.Text = "Prüfsumme wird berechnet: $($check.Job.Percent) %"
@@ -131,7 +131,7 @@ function Update-ZtWizardCheck {
         $check.Status = 'ok'
         $check.Text = "Original von Microsoft ($(@($known.release, $known.language | Where-Object { $_ }) -join ', '))"
         $wiz.CheckText.Text = "✓ $($check.Text)"
-        $wiz.CheckText.Foreground = '#18733B'
+        Set-ZtTextColor $wiz.CheckText 'Ok'
     }
     else {
         $check.Status = 'unknown'
@@ -139,7 +139,7 @@ function Update-ZtWizardCheck {
         $reason = if ($check.Job.Error) { "Die Datei ließ sich nicht prüfen: $($check.Job.Error)" }
         else { "Die Prüfsumme steht nicht in der Liste von Microsoft. Die ISO kann verändert, beschädigt oder eine andere Ausgabe sein.`nSHA256: $($check.Job.Hash)" }
         $wiz.CheckText.Text = "⚠ Nicht als Original bestätigt. $reason"
-        $wiz.CheckText.Foreground = '#B42318'
+        Set-ZtTextColor $wiz.CheckText 'Error'
     }
     Write-Zt "ISO $($wiz.IsoBox.Text): $($check.Text), SHA256 $($check.Job.Hash) $($check.Job.Error)"
     Stop-ZtIsoHash $check.Job
@@ -147,7 +147,7 @@ function Update-ZtWizardCheck {
 
 function Confirm-ZtUnknownIso {
     $text = "Diese ISO ist nicht als Original von Microsoft bestätigt.`n`nEine veränderte ISO kann Schadsoftware enthalten, die auf jedem damit installierten PC landet. Harmlos ist die Warnung bei ISOs aus dem Media Creation Tool, bei Insider- und Firmenversionen und bei älteren Ausgaben.`n`nTrotzdem mit dieser ISO weitermachen?"
-    return [Windows.MessageBox]::Show($script:ZtWiz.Window, $text, 'Vorsicht, ISO nicht bestätigt', 'YesNo', 'Warning', 'No') -eq 'Yes'
+    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title 'Vorsicht, ISO nicht bestätigt' -Yes 'Trotzdem weitermachen' -Danger
 }
 
 function Set-ZtWizardSettings {
@@ -253,7 +253,7 @@ function Test-ZtWizardPage {
 function Confirm-ZtErase {
     param([string]$Title)
     $text = "ALLE Daten auf diesem Stick werden gelöscht:`n`n$Title`n`nDas lässt sich nicht rückgängig machen. Fortfahren?"
-    return [Windows.MessageBox]::Show($script:ZtWiz.Window, $text, 'Stick löschen', 'YesNo', 'Warning', 'No') -eq 'Yes'
+    return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title 'Stick löschen' -Yes 'Stick löschen' -Danger
 }
 
 function Step-ZtWizard {

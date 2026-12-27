@@ -191,7 +191,8 @@ function Write-ZtReport {
 <!doctype html><html lang="de"><meta charset="utf-8"><title>ZeroTouchWin-Bericht</title>
 <style>body{font:15px 'Segoe UI',sans-serif;max-width:960px;margin:32px auto;padding:0 16px;color:#1b1f24}
 table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #dde1e6;vertical-align:top}
-.failed td:nth-child(3){color:#b42318;font-weight:600}.ok td:nth-child(3){color:#18733b}</style>
+.failed td:nth-child(3){color:#b42318;font-weight:600}.ok td:nth-child(3){color:#18733b}
+:root{color-scheme:light dark}@media(prefers-color-scheme:dark){body{background:#16191d;color:#e8ebef}td,th{border-color:#363c44}.failed td:nth-child(3){color:#ff8a80}.ok td:nth-child(3){color:#6ccb8b}}</style>
 <h1>ZeroTouchWin-Bericht</h1><p>Lauf: $($script:ZtRunId)</p>
 <table><tr><th>Bereich</th><th>Aktion</th><th>Ergebnis</th><th>Details</th></tr>
 $($rows -join "`n")

@@ -12,6 +12,10 @@ function Initialize-ZtWelcome {
         foreach ($check in $welcome.Checks.Values) { $check.IsChecked = $true }
     }
     else { $welcome.ProgramPanel.Visibility = 'Collapsed' }
+    # Das Fenster zeigt gleich, wie das gewählte Design aussieht.
+    Set-ZtTheme $welcome.Window 'light'
+    $welcome.DarkRadio.Add_Checked({ Set-ZtTheme $script:ZtWelcome.Window 'dark' })
+    $welcome.LightRadio.Add_Checked({ Set-ZtTheme $script:ZtWelcome.Window 'light' })
     # Vorbelegt mit dem, was beim Erstellen des Sticks gewählt wurde.
     if ($ActionIds -contains 'ui-dunkel') { $welcome.DarkRadio.IsChecked = $true }
     if ($ActionIds -contains 'ui-links') { $welcome.LeftRadio.IsChecked = $true }

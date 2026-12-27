@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
@@ -83,8 +83,37 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
         Assert ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) "$($f.Name): BOM fehlt"
     }
 }
+Test-That 'Design: nur benannte Farben, beide Paletten vollständig und gut lesbar' {
+    $names = @($script:ZtThemes.dark.Keys | Sort-Object)
+    Assert (($names -join ',') -eq (@($script:ZtThemes.light.Keys | Sort-Object) -join ',')) 'Paletten verschieden'
+    foreach ($f in Get-ChildItem (Join-Path $root 'ui')) {
+        $text = Get-Content $f.FullName -Raw -Encoding UTF8
+        Assert ($text -notmatch '"#[0-9A-Fa-f]{3,8}"') "$($f.Name): feste Farbe"
+        foreach ($m in [regex]::Matches($text, 'DynamicResource (\w+)')) { Assert ($names -contains $m.Groups[1].Value) "$($f.Name): $($m.Groups[1].Value)" }
+    }
+    $lum = {
+        param($hex)
+        $c = 1, 3, 5 | ForEach-Object { $v = [Convert]::ToInt32($hex.Substring($_, 2), 16) / 255; if ($v -le 0.04045) { $v / 12.92 } else { [math]::Pow(($v + 0.055) / 1.055, 2.4) } }
+        0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2]
+    }
+    foreach ($theme in 'dark', 'light') {
+        $p = $script:ZtThemes[$theme]
+        $pairs = @(foreach ($t in 'Text', 'Muted', 'Error', 'Ok') { foreach ($b in 'Window', 'Panel') { , @($t, $b, 4.5) } }) + @(@('Text', 'Control', 4.5), @('Text', 'AccentSoft', 4.5), @('OnAccent', 'Accent', 4.5), @('Edge', 'Panel', 3), @('Edge', 'Control', 3))
+        foreach ($pair in $pairs) {
+            $a = & $lum $p[$pair[0]]; $b = & $lum $p[$pair[1]]
+            $ratio = ([math]::Max($a, $b) + 0.05) / ([math]::Min($a, $b) + 0.05)
+            Assert ($ratio -ge $pair[2]) "$theme $($pair[0]) auf $($pair[1]): $([math]::Round($ratio, 2))"
+        }
+    }
+}
+Test-That 'Design: dunkel ist Standard, die Wahl wird gemerkt' {
+    Assert ((Get-ZtTheme) -eq 'dark')
+    Save-ZtTheme 'light'; Assert ((Get-ZtTheme) -eq 'light')
+    'kaputt' | Set-Content (Join-Path $data 'design.txt'); Assert ((Get-ZtTheme) -eq 'dark')
+    Remove-Item (Join-Path $data 'design.txt')
+}
 Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
-    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)') }
+    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)'); 'Message' = @('Theme', '(?:\$msg|:ZtMsg)') }
     foreach ($window in $files.Keys) {
         [xml]$xaml = (Get-Content (Join-Path $root "ui/$window.xaml") -Raw -Encoding UTF8).Replace('<!--STYLES-->', (Get-Content (Join-Path $root 'ui/Styles.xml') -Raw -Encoding UTF8))
         $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
@@ -582,6 +611,37 @@ if ($onWindows) {
     Test-That 'Fenster lädt, Profile setzen die Auswahl' {
         Initialize-ZtWindow
         foreach ($p in Get-ZtPresets) { Select-ZtPreset $p.id; Assert ((Get-ZtSelection).Count -eq @($p.actions).Count) $p.id }
+    }
+    Test-That 'Design: Umschalten färbt das offene Fenster um' {
+        Initialize-ZtWindow
+        $ui = $script:ZtUi
+        Assert ([string]$ui.Window.Background -eq '#FF16191D') ([string]$ui.Window.Background)
+        Switch-ZtTheme
+        Assert ([string]$ui.Window.Background -eq '#FFF4F6F8' -and (Get-ZtTheme) -eq 'light' -and $ui.ThemeButton.Content -eq 'Dunkles Design')
+        Switch-ZtTheme
+        Assert ([string]$ui.Window.Background -eq '#FF16191D' -and (Get-ZtTheme) -eq 'dark')
+        Initialize-ZtWelcome -ActionIds 'ui-dunkel'
+        Assert ($script:ZtWelcome.Window.Tag -eq 'dark') 'Vorgabe dunkel'
+        $script:ZtWelcome.LightRadio.IsChecked = $true
+        Assert ($script:ZtWelcome.Window.Tag -eq 'light') 'Vorschau hell'
+    }
+    Test-That 'Rückfragen: nur der Ja-Knopf stimmt zu, bei Gefahr ist Abbrechen vorbelegt' {
+        $press = {
+            param($button)
+            $button.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+        Initialize-ZtMessage -Text 'x' -Yes 'Löschen' -Danger
+        Assert ($script:ZtMsg.NoButton.IsDefault -and $script:ZtMsg.NoButton.IsCancel -and -not $script:ZtMsg.YesButton.IsDefault) 'Vorbelegung'
+        & $press $script:ZtMsg.NoButton; Assert (-not $script:ZtMsgResult) 'Nein'
+        Initialize-ZtMessage -Text 'x' -Yes 'Löschen' -Danger
+        & $press $script:ZtMsg.YesButton; Assert $script:ZtMsgResult 'Ja'
+        # Echt geöffnet und über die Titelleiste geschlossen gilt als Nein.
+        $timer = New-Object Windows.Threading.DispatcherTimer
+        $timer.Interval = [TimeSpan]::FromMilliseconds(300)
+        $timer.Add_Tick({ param($sender) $sender.Stop(); $script:ZtMsg.Window.Close() })
+        $timer.Start()
+        $answer = Show-ZtMessage -Text 'x' -Yes 'Löschen'
+        Assert ($answer -is [bool] -and -not $answer) 'Schließen'
     }
     Test-That 'Assistent: prüft jede Seite, merkt sich die Auswahl' {
         Initialize-ZtWizard
