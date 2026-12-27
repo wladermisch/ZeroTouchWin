@@ -83,6 +83,13 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
         Assert ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) "$($f.Name): BOM fehlt"
     }
 }
+Test-That 'Start.bat startet das Programm, keine Datei des Pakets ist leer' {
+    $bat = Get-Content (Join-Path $root 'Start.bat') -Raw
+    Assert ($bat -match '-STA .*-File "%~dp0ZeroTouchWin\.ps1"' -and $bat -match 'if not exist "%~dp0src\\Core\.ps1"') 'Start.bat'
+    foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'lang', 'ui', 'README.md', 'LICENSE') {
+        foreach ($f in Get-ChildItem (Join-Path $root $item) -Recurse -File) { Assert ($f.Length -gt 50) "$($f.Name) ist leer" }
+    }
+}
 Test-That 'Design: nur benannte Farben, beide Paletten vollständig und gut lesbar' {
     $names = @($script:ZtThemes.dark.Keys | Sort-Object)
     Assert (($names -join ',') -eq (@($script:ZtThemes.light.Keys | Sort-Object) -join ',')) 'Paletten verschieden'
