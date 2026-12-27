@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+- Drivers are downloaded in parallel instead of one after another
+- Creating a USB drive is faster: Windows no longer recalculates each large file after writing it
+- Progress shows what has really been written, with the speed of the USB drive, and says so when the drive pauses
+
 ## 0.7.1
 
 - Windows can no longer format the USB drive while it is being created. Its “You need to format the disk” prompt is prevented

@@ -412,13 +412,37 @@ function Get-ZtUsedSpace {
     return [double]($info.TotalSize - $info.TotalFreeSpace)
 }
 
-# Startet ein Programm unsichtbar. Den Fortschritt zeigt der belegte Platz auf dem Ziellaufwerk,
-# -Used ist der Stand vorher. $From und $Span legen fest, welchen Teil des Balkens dieser Schritt füllt.
+# Was wirklich auf dem Laufwerk angekommen ist. Der belegte Platz springt dagegen, weil Dateien vorab Platz bekommen.
+function Get-ZtWrittenBytes {
+    param([string]$Drive)
+    try { return [double](Get-CimInstance Win32_PerfRawData_PerfDisk_LogicalDisk -Filter "Name='$($Drive.Substring(0, 2))'" -ErrorAction Stop).DiskWriteBytesPersec }
+    catch { return }
+}
+
+# Ausgangspunkt für den Fortschritt. Beim Stick zählen die geschriebenen Bytes. Auf der Festplatte schreiben auch
+# andere Programme, dort zählt wie bei fehlendem Zähler der belegte Platz.
+function Get-ZtCopyStart {
+    param([string]$Drive, [switch]$Iso)
+    $written = if (-not $Iso) { Get-ZtWrittenBytes $Drive }
+    if ($written -gt 0) { return @{ Drive = $Drive; Counter = $true; Base = $written } }
+    return @{ Drive = $Drive; Counter = $false; Base = Get-ZtUsedSpace $Drive }
+}
+
+function Get-ZtCopied {
+    param([hashtable]$Start)
+    $now = if ($Start.Counter) { Get-ZtWrittenBytes $Start.Drive } else { Get-ZtUsedSpace $Start.Drive }
+    return [math]::Max([double]0, [double]$now - $Start.Base)
+}
+
+# Startet ein Programm unsichtbar und meldet den Fortschritt. $From und $Span legen fest, welchen Teil
+# des Balkens dieser Schritt füllt.
 function Invoke-ZtCopy {
-    param([string]$File, [string]$Arguments, [string]$Drive, [double]$Used, [double]$Total, [int]$From = 10, [int]$Span = 85, [switch]$Iso)
+    param([string]$File, [string]$Arguments, [hashtable]$Start, [double]$Total, [int]$From = 10, [int]$Span = 85, [switch]$Iso)
     $process = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru
     $null = $process.Handle
     $last = -10
+    $before = Get-ZtCopied $Start
+    $watch = [Diagnostics.Stopwatch]::StartNew()
     while (-not $process.WaitForExit(1000)) {
         if (-not $Iso) { $null = Close-ZtFormatPrompt }
         if ($script:ZtSync -and $script:ZtSync.Cancel) {
@@ -426,12 +450,16 @@ function Invoke-ZtCopy {
             if ($Iso) { throw (Get-ZtText 'iso.cancelled') }
             throw (Get-ZtText 'stick.cancelledPartial')
         }
-        $percent = [math]::Max(0, [math]::Min(99, [int](100 * ((Get-ZtUsedSpace $Drive) - $Used) / $Total)))
-        if ($percent -ge $last + 5) {
-            $last = $percent
-            $text = if ($Iso) { Get-ZtText 'iso.progress' $percent } else { Get-ZtText 'stick.progress' $percent }
-            Write-Zt $text -Percent ($From + [int]($Span * $percent / 100))
-        }
+        $done = Get-ZtCopied $Start
+        $percent = [math]::Min(99, [int](100 * $done / $Total))
+        # Auch ohne neue Prozente regelmäßig melden, sonst wirkt ein langsamer Stick wie ein Absturz.
+        if ($percent -lt $last + 5 -and $watch.Elapsed.TotalSeconds -lt 20) { continue }
+        $speed = [math]::Max([double]0, $done - $before) / 1MB / $watch.Elapsed.TotalSeconds
+        $text = if ($Iso) { Get-ZtText 'iso.progress' $percent }
+        elseif ($speed -lt 0.5) { Get-ZtText 'stick.pause' $percent }
+        else { Get-ZtText 'stick.progress' $percent ($done / 1GB) ($Total / 1GB) $speed }
+        Write-Zt $text -Percent ($From + [int]($Span * $percent / 100))
+        $last = $percent; $before = $done; $watch.Restart()
     }
     return $process.ExitCode
 }
@@ -472,7 +500,7 @@ function New-ZtIso {
         $null = New-Item -ItemType Directory -Force -Path $work
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $drive = [IO.Path]::GetPathRoot($work)
-        $code = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\robocopy.exe" -Arguments "`"${letter}:\.`" `"$work`" /E /A-:R /R:1 /W:1 /NFL /NDL /NJH /NJS /NP" -Drive $drive -Used (Get-ZtUsedSpace $drive) -Total $size -From 15 -Span 40
+        $code = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\robocopy.exe" -Arguments "`"${letter}:\.`" `"$work`" /E /A-:R /R:1 /W:1 /NFL /NDL /NJH /NJS /NP" -Start (Get-ZtCopyStart -Iso $drive) -Total $size -From 15 -Span 40
         if ($code -ge 8) { throw (Get-ZtText 'iso.copyFailed' $code) }
         if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'iso.cancelled') }
 
@@ -481,7 +509,7 @@ function New-ZtIso {
         $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Output))
         $built = $false
         try {
-            $code = Invoke-ZtCopy -Iso -File $tool -Arguments (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -Drive $drive -Used (Get-ZtUsedSpace $drive) -Total $size -From 60 -Span 38
+            $code = Invoke-ZtCopy -Iso -File $tool -Arguments (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -Start (Get-ZtCopyStart -Iso $drive) -Total $size -From 60 -Span 38
             if ($code -ne 0) { throw (Get-ZtText 'iso.toolError' $code) }
             $built = $true
         }

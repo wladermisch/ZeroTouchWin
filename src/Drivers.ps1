@@ -5,6 +5,7 @@
 $script:ZtCatalog = 'https://www.catalog.update.microsoft.com'
 $script:ZtHardwarePattern = '(?i)(PCI\\VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}|USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4})(&SUBSYS_[0-9A-F]{8})?'
 $script:ZtDriverFolderLimit = 1GB
+$script:ZtDriverThreads = 6
 
 function Get-ZtHardware { return @((Read-ZtJson (Join-Path $script:ZtRoot 'config/drivers.json')).hardware) }
 
@@ -173,6 +174,85 @@ function Assert-ZtDriverFolder {
 
 # --- Alles zusammen -----------------------------------------------------------
 
+# Alle Geräte einer Gruppe. Ein Paket deckt oft mehrere ab, dann entfallen weitere Downloads.
+function Save-ZtDriverGroup {
+    param([string]$Name, [string[]]$Ids, [string]$Architecture, [string]$Folder, [hashtable]$Covered)
+    Write-Zt "$Name ..."
+    $result = [pscustomobject]@{ Name = $Name; Hits = @(); Error = '' }
+    foreach ($id in $Ids) {
+        if (Test-ZtCovered -Covered $Covered -HardwareId $id) { $result.Hits += $id; continue }
+        try { if (Add-ZtDriver -HardwareId $id -Architecture $Architecture -Folder $Folder -Covered $Covered) { $result.Hits += $id } }
+        catch { $result.Error = $_.Exception.Message; Write-Zt "    $($result.Error)" -Level warn }
+    }
+    return $result
+}
+
+# Lädt mehrere Gruppen gleichzeitig, jede in einen eigenen Ordner. Danach kommt alles zusammen,
+# ohne Gruppen, deren Geräte schon ein anderes Paket abdeckt.
+function Save-ZtDriverGroups {
+    param($Groups, [string]$Architecture, [string]$Folder)
+    $covered = @{}
+    if ($Groups.Count -eq 1 -or $script:ZtDriverThreads -le 1) {
+        foreach ($group in $Groups) {
+            if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'drivers.cancelled') }
+            Save-ZtDriverGroup -Name $group.name -Ids $group.ids -Architecture $Architecture -Folder $Folder -Covered $covered
+        }
+        return
+    }
+    # Windows PowerShell erlaubt sonst nur zwei Verbindungen je Server.
+    [Net.ServicePointManager]::DefaultConnectionLimit = [math]::Max([Net.ServicePointManager]::DefaultConnectionLimit, 2 * $script:ZtDriverThreads)
+    $parts = Join-Path $Folder 'gruppen'
+    $pool = [runspacefactory]::CreateRunspacePool(1, $script:ZtDriverThreads)
+    $pool.Open()
+    $index = 0
+    $jobs = @(foreach ($group in $Groups) {
+        $index++
+        $part = Join-Path $parts $index
+        $null = New-Item -ItemType Directory -Force -Path $part -ErrorAction Stop
+        $job = @{ Part = $part; Covered = @{}; Lines = New-Object Collections.ArrayList; Done = $false }
+        $job.Ps = [powershell]::Create()
+        $job.Ps.RunspacePool = $pool
+        $null = $job.Ps.AddScript({
+            param($root, $language, $name, $ids, $architecture, $job)
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            foreach ($file in 'Core', 'Language', 'Drivers') { . (Join-Path $root "src/$file.ps1") }
+            $script:ZtRoot = $root
+            Set-ZtLanguage $language
+            # Meldungen sammeln, sonst stünden sie im Protokoll durcheinander.
+            function Write-Zt { param([string]$Message, [string]$Level = 'info', [int]$Percent = -1) $null = $job.Lines.Add(@($Message, $Level)) }
+            Save-ZtDriverGroup -Name $name -Ids $ids -Architecture $architecture -Folder $job.Part -Covered $job.Covered
+        }.ToString()).AddArgument($script:ZtRoot).AddArgument($script:ZtLanguage).AddArgument($group.name).AddArgument([string[]]$group.ids).AddArgument($Architecture).AddArgument($job)
+        $job.Async = $job.Ps.BeginInvoke()
+        $job
+    })
+    try {
+        while ($open = @($jobs | Where-Object { -not $_.Done })) {
+            if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'drivers.cancelled') }
+            foreach ($job in $open | Where-Object { $_.Async.IsCompleted }) {
+                $job.Done = $true
+                $result = @($job.Ps.EndInvoke($job.Async))[0]
+                foreach ($line in $job.Lines) { Write-Zt $line[0] -Level $line[1] }
+                if (@($result.Hits | Where-Object { -not (Test-ZtCovered -Covered $covered -HardwareId $_) }).Count) {
+                    foreach ($package in Get-ChildItem -LiteralPath $job.Part -Directory) {
+                        if (-not (Test-Path -LiteralPath (Join-Path $Folder $package.Name))) { Move-Item -LiteralPath $package.FullName -Destination $Folder -ErrorAction Stop }
+                    }
+                    foreach ($key in $job.Covered.Keys) { $covered[$key] = $true }
+                }
+                $result
+            }
+            Start-Sleep -Milliseconds 200
+        }
+    }
+    finally {
+        $stops = @($jobs | Where-Object { -not $_.Done } | ForEach-Object { $_.Ps.BeginStop($null, $null) })
+        foreach ($stop in $stops) { $null = $stop.AsyncWaitHandle.WaitOne(5000) }
+        foreach ($job in $jobs) { $job.Ps.Dispose() }
+        $pool.Dispose()
+        Remove-Item -LiteralPath $parts -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # Legt die gewählten Treiber in einen Arbeitsordner und gibt ihn zurück, oder nichts ohne Auswahl.
 # Einzelne Lücken sind nur eine Warnung: Die meisten Geräte kennt Windows ohnehin.
 function Save-ZtDrivers {
@@ -193,20 +273,14 @@ function Save-ZtDrivers {
     }
     if ($Drivers.ThisPc) { Write-Zt (Get-ZtText 'drivers.pc' (Export-ZtPcDrivers $work)) }
 
-    $covered = @{}
     $missing = @()
     $lastError = ''
-    if ($wanted.Count) { Write-Zt (Get-ZtText 'drivers.load' $wanted.Count) }
-    foreach ($item in $wanted) {
-        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'drivers.cancelled') }
-        Write-Zt "$($item.name) ..."
-        $hit = $false
-        foreach ($id in $item.ids) {
-            if (Test-ZtCovered -Covered $covered -HardwareId $id) { $hit = $true; continue }
-            try { if (Add-ZtDriver -HardwareId $id -Architecture $Architecture -Folder $work -Covered $covered) { $hit = $true } }
-            catch { $lastError = $_.Exception.Message; Write-Zt "    $lastError" -Level warn }
+    if ($wanted.Count) {
+        Write-Zt (Get-ZtText 'drivers.load' $wanted.Count)
+        foreach ($result in Save-ZtDriverGroups -Groups $wanted -Architecture $Architecture -Folder $work) {
+            if ($result.Error) { $lastError = $result.Error }
+            if (-not $result.Hits.Count) { $missing += $result.Name }
         }
-        if (-not $hit) { $missing += $item.name }
     }
     # Klappt gar nichts, fehlt eher das Internet. Dann lieber abbrechen, bevor der Stick gelöscht wird.
     if ($wanted.Count -and $missing.Count -eq $wanted.Count) { throw (Get-ZtText 'drivers.allFailed' $lastError) }

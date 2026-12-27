@@ -151,15 +151,18 @@ function New-ZtStick {
         Write-Zt (Get-ZtText 'stick.format' $stick.Title) -Percent 5
         $to = "$(Initialize-ZtStick -Number $stick.Number):"
         $guard = Protect-ZtStick "$to\"
+        $start = Get-ZtCopyStart "$to\"
 
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $arguments = "`"$from\.`" `"$to\.`" /E /A-:R /R:2 /W:2 /NFL /NDL /NJH /NJS /NP"
         if ($wim) { $arguments += " /XF `"$($wim.FullName)`"" }
-        $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\robocopy.exe" -Arguments $arguments -Drive "$to\" -Used 0 -Total $size
+        $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\robocopy.exe" -Arguments $arguments -Start $start -Total $size
         if ($code -ge 8) { throw (Get-ZtText 'stick.copyFailed' $code) }
         if ($wim) {
-            $arguments = "/English /Split-Image /ImageFile:`"$($wim.FullName)`" /SWMFile:`"$to\sources\install.swm`" /FileSize:$($script:ZtSplitMB) /CheckIntegrity"
-            $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\dism.exe" -Arguments $arguments -Drive "$to\" -Used 0 -Total $size
+            # Ohne /CheckIntegrity: Das rechnet jeden Teil noch einmal durch und hält das Schreiben an.
+            # Beim Installieren vergleicht Windows die Prüfsummen im Abbild ohnehin.
+            $arguments = "/English /Split-Image /ImageFile:`"$($wim.FullName)`" /SWMFile:`"$to\sources\install.swm`" /FileSize:$($script:ZtSplitMB)"
+            $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\dism.exe" -Arguments $arguments -Start $start -Total $size
             if ($code -ne 0) { throw (Get-ZtText 'stick.dismFailed' $code) }
         }
 
@@ -169,6 +172,7 @@ function New-ZtStick {
             $copy = Get-Item -LiteralPath "$to$($file.FullName.Substring($from.Length))" -Force -ErrorAction Stop
             if ($copy.Length -ne $file.Length) { throw (Get-ZtText 'stick.incomplete' $file.Name) }
         }
+        Write-Zt (Get-ZtText 'stick.extra') -Percent 97
         Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
         $guard.Dispose()
         Write-VolumeCache -DriveLetter $to[0] -ErrorAction Stop

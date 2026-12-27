@@ -574,6 +574,8 @@ function Set-CatalogMock {
 }
 $realFunctions = @{}; foreach ($n in 'Invoke-ZtCatalog', 'Expand-ZtCab') { $realFunctions[$n] = (Get-Command $n).ScriptBlock }
 Set-CatalogMock
+# Die Nachbildung gibt es nur in diesem Runspace, deshalb hier nacheinander.
+$threads = $script:ZtDriverThreads; $script:ZtDriverThreads = 1
 Test-That 'Treibersuche: allgemeiner Treiber vor Notebook-Sonderfall, richtige Architektur, ein Paket für mehrere Geräte' {
     $found = @(Find-ZtDriver -HardwareId 'PCI\VEN_8086&DEV_0001' -Architecture 'amd64')
     Assert (($found.Title -join '|') -eq 'Allgemein & breit|Nur Notebook') ($found.Title -join '|')
@@ -646,7 +648,11 @@ foreach ($n in $realFunctions.Keys) { Set-Item "function:script:$n" $realFunctio
 Remove-Item function:Invoke-WebRequest
 if ($onWindows) {
     Test-That 'Echt: Treiber aus dem Katalog von Microsoft laden und entpacken' {
+        $script:ZtDriverThreads = $threads
+        $watch = [Diagnostics.Stopwatch]::StartNew()
         $folder = Save-ZtDrivers -Drivers @{ Hardware = 'intel-vmd', 'realtek-lan', 'intel-i225'; Ids = @(); Folders = @(); ThisPc = $false } -Architecture 'amd64'
+        Write-Host "        $([int]$watch.Elapsed.TotalSeconds) Sekunden"
+        Assert (-not (Test-Path (Join-Path $folder 'gruppen'))) 'Zwischenordner nicht aufgeräumt'
         $names = @(Get-ChildItem $folder -Recurse -Filter *.inf | ForEach-Object { $_.Name })
         Assert ($names -contains 'iaStorVD.inf' -and @($names -like 'rt*').Count -and $names -contains 'e2fn.inf') ($names -join ', ')
         # Genau der Befehl aus der Antwortdatei, mit einem Ordner auf Laufwerk D wie bei einem Stick.
@@ -868,6 +874,10 @@ public static class ZtTestFormat {
                 Write-Host "        Formatieren abgewiesen, Meldungen: $([ZtTestFormat]::Log)"
             }
             finally { $guard.Dispose() }
+            # Der Zähler muss zeigen, was wirklich geschrieben wurde.
+            $start = Get-ZtCopyStart "${letter}:\"
+            [IO.File]::WriteAllBytes("${letter}:\zaehler.bin", (New-Object byte[] 50MB)); Write-VolumeCache -DriveLetter $letter
+            Assert ($start.Counter -and [math]::Abs((Get-ZtCopied $start) / 1MB - 50) -lt 10) "Zähler: $((Get-ZtCopied $start) / 1MB) MB"
             Assert ([ZtTestFormat]::Run("${letter}:\") -and -not (Test-Path "${letter}:\sources\boot.wim")) "Gegenprobe ohne Schutz: $([ZtTestFormat]::Log)"
 
             # Echte Rückfrage von Windows an einem leeren Laufwerk.
@@ -894,10 +904,10 @@ if ($onWindows) {
         try {
             $script:ZtSync = @{ Cancel = $true; Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]' }
             $watch = [Diagnostics.Stopwatch]::StartNew()
-            $message = try { $null = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 30 127.0.0.1' -Drive "$env:SystemDrive\" -Used 0 -Total 1GB; '' } catch { $_.Exception.Message }
+            $message = try { $null = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 30 127.0.0.1' -Start (Get-ZtCopyStart -Iso "$env:SystemDrive\") -Total 1GB; '' } catch { $_.Exception.Message }
             Assert ($message -eq (Get-ZtText 'iso.cancelled') -and $watch.Elapsed.TotalSeconds -lt 10) "$message $($watch.Elapsed)"
             $script:ZtSync.Cancel = $false
-            Assert ((Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 3 127.0.0.1' -Drive "$env:SystemDrive\" -Used (Get-ZtUsedSpace "$env:SystemDrive\") -Total 1GB) -eq 0) 'Rückgabecode'
+            Assert ((Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 3 127.0.0.1' -Start (Get-ZtCopyStart -Iso "$env:SystemDrive\") -Total 1GB) -eq 0) 'Rückgabecode'
             Assert ($script:ZtSync.Events.Count -ge 1) 'Kein Fortschritt'
         }
         finally { $script:ZtSync = $before }
