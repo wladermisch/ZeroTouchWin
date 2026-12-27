@@ -829,9 +829,12 @@ if ($onWindows -and (Test-ZtAdmin)) {
             Assert-Throws { Invoke-ZtMediaJob -Mode stick -Path $iso -StickKey 'k' -Setup $setup -ActionIds 'app-bing' } 'Zu kleiner Stick'
             Assert ([string](Get-Disk -Number $number).PartitionStyle -eq 'GPT') 'Trotz Fehler gelöscht'
             $script:fake.Size = 700MB
+            $shellService = [string](Get-Service ShellHWDetection).Status
             $null = Invoke-ZtMediaJob -Mode stick -Path $iso -StickKey 'k' -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
             $letter = (Get-Partition -DiskNumber $number | Where-Object { $_.DriveLetter }).DriveLetter
             Assert ([string](Get-Disk -Number $number).PartitionStyle -eq 'MBR' -and (Get-Volume -DriveLetter $letter).FileSystem -eq 'FAT32') 'Format'
+            Assert (-not (Test-Path "${letter}:\zerotouchwin.tmp")) 'Schutzdatei noch da'
+            Assert ([string](Get-Service ShellHWDetection).Status -eq $shellService) 'Dienst nicht zurückgestellt'
             foreach ($f in 'efi\boot\bootx64.efi', 'sources\boot.wim', 'autounattend.xml', 'ZeroTouchWin\unattend.json') { Assert (Test-Path "${letter}:\$f") $f }
             $parts = @(Get-ChildItem "${letter}:\sources\install*.swm")
             Assert ($parts.Count -ge 3 -and -not (Test-Path "${letter}:\sources\install.wim")) "$($parts.Count) Teile"
@@ -839,6 +842,43 @@ if ($onWindows -and (Test-ZtAdmin)) {
             $null = Dism\Expand-WindowsImage -ImagePath "${letter}:\sources\install.swm" -SplitImageFilePattern "${letter}:\sources\install*.swm" -Index 1 -ApplyPath $restored
             foreach ($i in 1..10) { Assert ((Get-FileHash "$restored\$i.bin").Hash -eq (Get-FileHash "$content\$i.bin").Hash) "Inhalt $i" }
             Assert (-not (Get-DiskImage -ImagePath $iso).Attached) 'ISO noch eingehängt'
+
+            # Dieselbe Windows-Funktion, die auch hinter dem Knopf "Datenträger formatieren" steckt.
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class ZtTestFormat {
+    delegate byte Callback(int command, int modifier, IntPtr argument);
+    [DllImport("fmifs.dll", CharSet = CharSet.Unicode)]
+    static extern void FormatEx(string drive, int media, string system, string label, int quick, int cluster, Callback callback);
+    public static string Log = "";
+    public static bool Run(string drive) {
+        bool done = false; Log = "";
+        Callback callback = (command, modifier, argument) => { Log += command + " "; if (command == 11) done = Marshal.ReadByte(argument) != 0; return 1; };
+        FormatEx(drive, 12, "FAT32", "TEST", 1, 0, callback);
+        GC.KeepAlive(callback);
+        return done;
+    }
+}
+'@
+            $guard = Protect-ZtStick "${letter}:\"
+            try {
+                Assert (-not [ZtTestFormat]::Run("${letter}:\")) 'Trotz Schutz formatiert'
+                Assert (Test-Path "${letter}:\sources\boot.wim") 'Dateien weg'
+                Write-Host "        Formatieren abgewiesen, Meldungen: $([ZtTestFormat]::Log)"
+            }
+            finally { $guard.Dispose() }
+            Assert ([ZtTestFormat]::Run("${letter}:\") -and -not (Test-Path "${letter}:\sources\boot.wim")) "Gegenprobe ohne Schutz: $([ZtTestFormat]::Log)"
+
+            # Echte Rückfrage von Windows an einem leeren Laufwerk.
+            Clear-Disk -Number $number -RemoveData -Confirm:$false
+            if ([string](Get-Disk -Number $number).PartitionStyle -eq 'RAW') { Initialize-Disk -Number $number -PartitionStyle MBR }
+            $letter = (New-Partition -DiskNumber $number -UseMaximumSize -AssignDriveLetter).DriveLetter
+            Start-Process explorer.exe "${letter}:\"
+            $end = (Get-Date).AddSeconds(25); $closed = 0
+            while (-not $closed -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 500; $closed = Close-ZtFormatPrompt }
+            Start-Sleep -Seconds 2
+            Write-Host "        Rückfragen geschlossen: $closed, danach noch offen: $(Close-ZtFormatPrompt)"
         }
         finally {
             $script:ZtWimLimit, $script:ZtSplitMB = $limits

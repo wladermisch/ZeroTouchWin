@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Windows can no longer format the USB drive while it is being created. Its “You need to format the disk” prompt is prevented
+  or closed, and the drive is locked against formatting until it is finished
+
 ## 0.7.0
 
 - The wizard no longer waits: the ISO is downloaded and checked in the background, USB drives are searched in the background.

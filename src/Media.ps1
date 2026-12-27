@@ -420,6 +420,7 @@ function Invoke-ZtCopy {
     $null = $process.Handle
     $last = -10
     while (-not $process.WaitForExit(1000)) {
+        if (-not $Iso) { $null = Close-ZtFormatPrompt }
         if ($script:ZtSync -and $script:ZtSync.Cancel) {
             try { $process.Kill(); $process.WaitForExit() } catch { Write-Zt $_.Exception.Message -Level warn }
             if ($Iso) { throw (Get-ZtText 'iso.cancelled') }

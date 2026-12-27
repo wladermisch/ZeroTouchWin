@@ -33,30 +33,88 @@ function Get-ZtStick {
     return $stick[0]
 }
 
+# Windows fragt bei jedem noch leeren Laufwerk, ob es formatiert werden soll. Die Frage bleibt offen stehen,
+# auch wenn der Stick längst beschrieben wird. Hier wird sie mit "Abbrechen" geschlossen.
+# Erkannt wird sie an Titel und Knopf, beide Texte stammen in der Sprache des Nutzers aus shell32.dll.
+function Close-ZtFormatPrompt {
+    if (-not ('ZtFormatPrompt' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ZtFormatPrompt {
+    delegate bool EnumProc(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int LoadString(IntPtr module, uint id, StringBuilder text, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryEx(string file, IntPtr reserved, uint flags);
+    static string Title, Button;
+    static string Load(IntPtr module, uint id) { var text = new StringBuilder(256); LoadString(module, id, text, 256); return text.ToString(); }
+    static string Text(IntPtr window) { var text = new StringBuilder(256); GetWindowText(window, text, 256); return text.ToString(); }
+    public static int Close() {
+        if (Title == null) {
+            IntPtr module = LoadLibraryEx("shell32.dll", IntPtr.Zero, 0x802);
+            Button = Load(module, 4126); Title = Load(module, 4125);
+        }
+        if (Title == "" || Button == "") return 0;
+        int count = 0;
+        EnumWindows((window, data) => {
+            if (!IsWindowVisible(window) || Text(window) != Title) return true;
+            bool found = false;
+            EnumChildWindows(window, (child, unused) => { found = Text(child) == Button; return !found; }, IntPtr.Zero);
+            if (found) { PostMessage(window, 0x0111, (IntPtr)2, IntPtr.Zero); count++; }
+            return true;
+        }, IntPtr.Zero);
+        return count;
+    }
+}
+'@
+    }
+    return [ZtFormatPrompt]::Close()
+}
+
+# Eine offene Datei auf dem Stick: Solange sie besteht, kann Windows ihn nicht formatieren.
+function Protect-ZtStick {
+    param([string]$Drive)
+    return New-Object IO.FileStream (Join-Path $Drive 'zerotouchwin.tmp'), ([IO.FileMode]::Create), ([IO.FileAccess]::ReadWrite), ([IO.FileShare]::None), 4096, ([IO.FileOptions]::DeleteOnClose)
+}
+
 # Löscht den Stick und legt eine FAT32-Partition an. Gibt den Laufwerksbuchstaben zurück.
 function Initialize-ZtStick {
     param([int]$Number)
-    $disk = Get-Disk -Number $Number -ErrorAction Stop
-    if ([string]$disk.PartitionStyle -ne 'RAW') { Clear-Disk -Number $Number -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop }
-    # Wechseldatenträger bleiben nach dem Leeren manchmal schon initialisiert.
-    if ([string](Get-Disk -Number $Number).PartitionStyle -eq 'RAW') { Initialize-Disk -Number $Number -PartitionStyle MBR -ErrorAction Stop }
-    elseif ([string](Get-Disk -Number $Number).PartitionStyle -ne 'MBR') { Set-Disk -Number $Number -PartitionStyle MBR -ErrorAction Stop }
+    # Dieser Dienst meldet neue Laufwerke an den Explorer, der dann nach dem Formatieren fragt.
+    $service = Get-Service ShellHWDetection -ErrorAction SilentlyContinue | Where-Object { [string]$_.Status -eq 'Running' }
+    if ($service) { $service | Stop-Service -Force -ErrorAction SilentlyContinue }
+    try {
+        $disk = Get-Disk -Number $Number -ErrorAction Stop
+        if ([string]$disk.PartitionStyle -ne 'RAW') { Clear-Disk -Number $Number -RemoveData -RemoveOEM -Confirm:$false -ErrorAction Stop }
+        # Wechseldatenträger bleiben nach dem Leeren manchmal schon initialisiert.
+        if ([string](Get-Disk -Number $Number).PartitionStyle -eq 'RAW') { Initialize-Disk -Number $Number -PartitionStyle MBR -ErrorAction Stop }
+        elseif ([string](Get-Disk -Number $Number).PartitionStyle -ne 'MBR') { Set-Disk -Number $Number -PartitionStyle MBR -ErrorAction Stop }
 
-    # Windows formatiert FAT32 nur bis 32 GB. Der Rest größerer Sticks bleibt frei.
-    $free = (Get-Disk -Number $Number).LargestFreeExtent
-    $partition = if ($free -gt 32000MB) { New-Partition -DiskNumber $Number -Size 32000MB -MbrType FAT32 -IsActive -ErrorAction Stop }
-    else { New-Partition -DiskNumber $Number -UseMaximumSize -MbrType FAT32 -IsActive -ErrorAction Stop }
-    # Erst formatieren, dann den Buchstaben vergeben, sonst fragt der Explorer dazwischen.
-    $null = $partition | Format-Volume -FileSystem FAT32 -NewFileSystemLabel 'ZEROTOUCH' -Confirm:$false -ErrorAction Stop
-    if (-not (Get-Partition -DiskNumber $Number -PartitionNumber $partition.PartitionNumber).DriveLetter) {
-        $partition | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop
+        # Windows formatiert FAT32 nur bis 32 GB. Der Rest größerer Sticks bleibt frei.
+        $free = (Get-Disk -Number $Number).LargestFreeExtent
+        $partition = if ($free -gt 32000MB) { New-Partition -DiskNumber $Number -Size 32000MB -MbrType FAT32 -IsActive -ErrorAction Stop }
+        else { New-Partition -DiskNumber $Number -UseMaximumSize -MbrType FAT32 -IsActive -ErrorAction Stop }
+        # Wechseldatenträger bekommen ihren Buchstaben oft schon vor dem Formatieren.
+        $null = $partition | Format-Volume -FileSystem FAT32 -NewFileSystemLabel 'ZEROTOUCH' -Confirm:$false -ErrorAction Stop
+        if (-not (Get-Partition -DiskNumber $Number -PartitionNumber $partition.PartitionNumber).DriveLetter) {
+            $partition | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction Stop
+        }
+        for ($i = 0; $i -lt 20; $i++) {
+            $letter = (Get-Partition -DiskNumber $Number -PartitionNumber $partition.PartitionNumber).DriveLetter
+            if ($letter -and (Test-Path -LiteralPath "${letter}:\")) { return [string]$letter }
+            Start-Sleep -Milliseconds 500
+        }
+        throw (Get-ZtText 'stick.noLetter')
     }
-    for ($i = 0; $i -lt 20; $i++) {
-        $letter = (Get-Partition -DiskNumber $Number -PartitionNumber $partition.PartitionNumber).DriveLetter
-        if ($letter -and (Test-Path -LiteralPath "${letter}:\")) { return [string]$letter }
-        Start-Sleep -Milliseconds 500
+    finally {
+        if ($service) { Start-Service ShellHWDetection -ErrorAction SilentlyContinue }
+        $null = Close-ZtFormatPrompt
     }
-    throw (Get-ZtText 'stick.noLetter')
 }
 
 function New-ZtStick {
@@ -64,6 +122,7 @@ function New-ZtStick {
     Assert-ZtSetup $Setup
     $size = [double](Get-Item -LiteralPath $Source -ErrorAction Stop).Length
     $mounted = $false
+    $guard = $null
     try {
         # Alles, was scheitern kann, kommt vor dem Löschen.
         Write-Zt (Get-ZtText 'stick.check') -Percent 2
@@ -91,6 +150,7 @@ function New-ZtStick {
 
         Write-Zt (Get-ZtText 'stick.format' $stick.Title) -Percent 5
         $to = "$(Initialize-ZtStick -Number $stick.Number):"
+        $guard = Protect-ZtStick "$to\"
 
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $arguments = "`"$from\.`" `"$to\.`" /E /A-:R /R:2 /W:2 /NFL /NDL /NJH /NJS /NP"
@@ -110,10 +170,12 @@ function New-ZtStick {
             if ($copy.Length -ne $file.Length) { throw (Get-ZtText 'stick.incomplete' $file.Name) }
         }
         Add-ZtToMedia -Path "$to\" -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
+        $guard.Dispose()
         Write-VolumeCache -DriveLetter $to[0] -ErrorAction Stop
         Write-Zt (Get-ZtText 'stick.done' $to) -Level ok -Percent 100
     }
     finally {
+        if ($guard) { $guard.Dispose() }
         if ($mounted) { $null = Dismount-DiskImage -ImagePath $Source -ErrorAction SilentlyContinue }
     }
 }
