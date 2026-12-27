@@ -362,6 +362,40 @@ Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlosse
 $script:ZtRoot = $realRoot
 Set-Item function:Invoke-ZtRun $realRun
 
+if ($onWindows -and (Test-ZtAdmin)) {
+    Write-Host 'ISO bauen (nur Windows mit Adminrechten und Internet)'
+    Test-That 'Aus einer ISO entsteht eine neue ISO mit Antwortdatei, das Original bleibt gleich' {
+        # Kleine Attrappe: Der Aufbau stimmt, starten lässt sie sich nicht.
+        New-TestMedia
+        foreach ($f in 'boot/etfsboot.com', 'efi/microsoft/boot/efisys.bin') {
+            $null = New-Item -ItemType File -Force -Path (Join-Path $media $f)
+            [IO.File]::WriteAllBytes((Join-Path $media $f), (New-Object byte[] 4096))
+        }
+        $folder = Join-Path $data 'mit Leerzeichen'
+        $null = New-Item -ItemType Directory $folder
+        $original = Join-Path $folder 'original.iso'
+        $new = Join-Path $folder 'neu.iso'
+        $tool = Get-ZtOscdimg
+        $p = Start-Process $tool -ArgumentList (Get-ZtIsoArguments -Folder $media -Output $original -Architecture 'amd64') -WindowStyle Hidden -PassThru
+        $null = $p.Handle; $p.WaitForExit()
+        Assert ($p.ExitCode -eq 0) "oscdimg $($p.ExitCode)"
+        $hash = (Get-FileHash $original).Hash
+
+        $null = Invoke-ZtMediaJob -Mode iso -Path $original -OutputIso $new -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
+
+        Assert ((Get-FileHash $original).Hash -eq $hash) 'Original verändert'
+        Assert (-not (Get-DiskImage -ImagePath $original).Attached) 'Original noch eingehängt'
+        Assert (@(Get-ChildItem $data -Filter 'iso_*').Count -eq 0) 'Arbeitsordner nicht aufgeräumt'
+        $disk = Mount-DiskImage -ImagePath $new -PassThru
+        try {
+            $drive = "$(($disk | Get-Volume).DriveLetter):\"
+            Assert (Test-ZtOwnAnswerFile "${drive}autounattend.xml") 'Antwortdatei'
+            foreach ($f in 'sources\boot.wim', 'ZeroTouchWin\unattend.json', 'ZeroTouchWin\src\FirstLogon.ps1') { Assert (Test-Path "$drive$f") $f }
+        }
+        finally { $null = Dismount-DiskImage -ImagePath $new }
+    }
+}
+
 if ($onWindows) {
     Write-Host 'Fenster (nur Windows)'
     Test-That 'Fenster lädt, Profile setzen die Auswahl' {

@@ -245,25 +245,29 @@ function Invoke-ZtMediaJob {
 
 # --- ISO --------------------------------------------------------------------
 
-function Find-ZtOscdimg {
-    $command = Get-Command oscdimg.exe -ErrorAction SilentlyContinue
-    if ($command) { return $command.Source }
-    foreach ($root in "${env:ProgramFiles(x86)}\Windows Kits", "$env:LOCALAPPDATA\Microsoft\WinGet\Packages", "$env:ProgramFiles\WinGet\Packages") {
-        if (Test-Path -LiteralPath $root) {
-            $found = Get-ChildItem -LiteralPath $root -Recurse -Filter oscdimg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) { return $found.FullName }
-        }
-    }
+# Direkt vom Symbolserver von Microsoft, Adresse und Prüfsumme aus dem winget-Paket Microsoft.OSCDIMG.
+# winget selbst scheidet aus: Es verweigert portable Pakete, sobald es mit Adminrechten läuft (0x8A15007D).
+$script:ZtOscdimgUrl = 'https://msdl.microsoft.com/download/symbols/oscdimg.exe/688CABB065000/oscdimg.exe'
+$script:ZtOscdimgHash = '2000160B2C5044691B2F9A0AC308E5207F273D4880A572457AF16D05886BA861'
+
+function Test-ZtOscdimg {
+    param([string]$File)
+    return (Test-Path -LiteralPath $File) -and (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash -eq $script:ZtOscdimgHash
 }
 
 function Get-ZtOscdimg {
-    $tool = Find-ZtOscdimg
-    if (-not $tool) {
-        Write-Zt 'Installiere oscdimg von Microsoft über winget ...'
-        $null = Invoke-ZtWingetStep ([pscustomobject]@{ id = 'Microsoft.OSCDIMG' })
-        $tool = Find-ZtOscdimg
+    $tool = Join-Path $script:ZtDataDir 'oscdimg.exe'
+    if (Test-ZtOscdimg $tool) { return $tool }
+    Write-Zt 'Lade oscdimg von Microsoft ...'
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Invoke-WebRequest -Uri $script:ZtOscdimgUrl -OutFile $tool -UseBasicParsing -ErrorAction Stop
     }
-    if (-not $tool) { throw 'oscdimg.exe fehlt und ließ sich nicht installieren. Es ist Teil des Windows ADK von Microsoft.' }
+    catch { throw "oscdimg ließ sich nicht von Microsoft laden. Besteht eine Internetverbindung? $($_.Exception.Message)" }
+    if (-not (Test-ZtOscdimg $tool)) {
+        Remove-Item -LiteralPath $tool -Force
+        throw 'Die Prüfsumme von oscdimg stimmt nicht. Die Datei wurde gelöscht.'
+    }
     return $tool
 }
 

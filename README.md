@@ -18,7 +18,7 @@ in ZeroTouchWin „Installationsstick ergänzen“ wählen, fertig. Der Stick wi
 und lässt sich über „Vom Stick entfernen“ zurückverwandeln.
 
 **ISO:** Eine Original-ISO von Microsoft wählen. ZeroTouchWin erstellt daraus eine neue Datei.
-Dafür wird `oscdimg` von Microsoft benötigt und bei Bedarf über winget installiert.
+Das dafür nötige Werkzeug `oscdimg` lädt es direkt von Microsoft und prüft die Prüfsumme.
 Bitte keine fertigen Windows-ISOs weitergeben, das erlaubt die Lizenz von Microsoft nicht.
 
 Ablauf am neuen PC:
@@ -54,7 +54,7 @@ Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgesc
 
 - Vor dem Lauf auf einem bestehenden PC entsteht ein Wiederherstellungspunkt. Klappt das nicht, wird nichts verändert.
 - Jeder alte Wert wird vor der Änderung gespeichert und lässt sich zurücksetzen.
-- Es wird kein fremder Code nachgeladen. Nur gewählte Programme kommen über winget aus dem Internet.
+- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget) und `oscdimg` von Microsoft.
 - Auf dem Stick und in der ISO steht kein Passwort.
 - Das Windows-Abbild von Microsoft bleibt unverändert, die Hardwareprüfung (TPM, Secure Boot) ebenfalls.
 - Defender, Windows Update, Edge, WebView2 und der Store bleiben erhalten. Es gibt keinen Registry-Cleaner.
