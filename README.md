@@ -5,7 +5,7 @@
 Windows 11, set up cleanly: remove promotional apps, adjust privacy, customize the interface, install programs.
 On an existing PC, or automatically right after installing Windows.
 
-> **Early version (0.5):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
+> **Early version (0.6):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
 > (German, x64). Please try it in a virtual machine first and back up important data.
 
 ## Getting started
@@ -18,7 +18,7 @@ On an existing PC, or automatically right after installing Windows.
 ## Automatic installation
 
 The wizard has six steps: medium, Windows, user account, settings, programs and summary.
-Nothing is copied from your own PC. Your selection is remembered for the next drive.
+Nothing is copied from your own PC unless you select its drivers. Your selection is remembered for the next drive.
 
 **USB drive from an ISO (recommended):** Choose an original ISO or download one from Microsoft inside the program, choose the drive, done.
 You do not need extra tools such as Rufus. The drive is completely erased, and you are asked to confirm first.
@@ -47,6 +47,23 @@ For the welcome window there is briefly a temporary account called “ZtSetup”
 The new account is an administrator.
 
 > **Caution:** Choosing the partition can erase data. ZeroTouchWin never selects a disk on its own.
+
+### Drivers
+
+Some PCs show no drive in Setup or have no Wi-Fi afterwards. The wizard can therefore add drivers. Common hardware of recent
+years is preselected, so the drive stays usable for any PC.
+
+- **Search by name**, for example “AX211” or “RTL8125”, or enter a hardware ID from Device Manager.
+- **Drivers of this PC** can be included if you are about to reinstall exactly this PC.
+- **Your own drivers** from the manufacturer's website can be added, extracted beforehand.
+
+The drivers come from the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com) and are compared with the
+checksum given there. Setup loads storage drivers itself, the new Windows installs network drivers when it first starts.
+Windows Update takes care of all other drivers.
+
+If the PC has an NVIDIA graphics card, an AMD graphics card or an AMD chipset, ZeroTouchWin also downloads the NVIDIA App or
+AMD's detection tool directly from the manufacturer. It only starts with a valid signature of the manufacturer.
+If the installation cannot be confirmed, the setup is placed on the desktop.
 
 ### Checking the ISO
 
@@ -95,8 +112,9 @@ Exit codes: `0` success, `1` aborted, `2` some actions failed.
 
 - On an existing PC, a restore point is created first. If that fails, nothing is changed.
 - Every old value is saved before it is changed and can be restored.
-- No third-party scripts are downloaded. Only the selected programs (winget), `oscdimg` and, for the download window, the
-  browser component WebView2 come from the internet, the latter two from Microsoft and with a verified checksum.
+- No third-party scripts are downloaded. Only these come from the internet: the selected programs (winget), NVIDIA App and
+  AMD Software with a verified signature of the manufacturer, and drivers, `oscdimg` and, for the download window, the browser
+  component WebView2, all three from Microsoft and with a verified checksum.
 - There is no password on the drive or in the ISO.
 - Microsoft's Windows image stays unchanged, and so does the hardware check (TPM, Secure Boot).
 - Defender, Windows Update, Edge, WebView2 and the Store stay. There is no registry cleaner.
@@ -113,7 +131,8 @@ Log, report and backup are stored in `%LOCALAPPDATA%\ZeroTouchWin`.
 
 ## Customizing
 
-- `config/actions.json`: all actions and their steps (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`)
+- `config/actions.json`: all actions and their steps (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`, `vendor`)
+- `config/drivers.json`: the hardware list for the drivers
 - `config/presets.json`: profiles
 - `lang/`: all texts, one file per language. Translations are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

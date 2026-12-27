@@ -74,6 +74,12 @@
             <TextBlock Text="@wizard.pcNote" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.region" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <ComboBox Name="RegionBox" ToolTip="@tip.region" Padding="8,6" Margin="0,0,0,18"/>
+            <TextBlock Text="@wizard.drivers" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <DockPanel Margin="0,0,0,6">
+              <Button Name="DriverButton" ToolTip="@tip.drivers" DockPanel.Dock="Right" Content="@wizard.driversPick" Margin="8,0,0,0"/>
+              <TextBlock Name="DriverText" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock Text="@wizard.driversHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.edition" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <ComboBox Name="EditionBox" ToolTip="@tip.edition" Padding="8,6" Margin="0,0,0,6"/>
             <TextBlock Text="@wizard.editionHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>

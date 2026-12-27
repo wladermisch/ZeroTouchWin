@@ -22,6 +22,7 @@ function Invoke-ZtStep {
         'temp' { return Invoke-ZtTempStep }
         'wallpaper' { return Invoke-ZtWallpaperStep }
         'flowlauncher' { return Invoke-ZtFlowLauncherStep }
+        'vendor' { return Invoke-ZtVendorStep $Step }
         default { throw (Get-ZtText 'error.stepType' $Step.type) }
     }
 }
@@ -164,6 +165,84 @@ function Invoke-ZtFlowLauncherStep {
     if (Test-Path -LiteralPath $file) { return 'unchanged' } # Vorhandene Einstellungen gehören dem Nutzer.
     $null = New-Item -ItemType Directory -Force -Path $folder -ErrorAction Stop
     [IO.File]::WriteAllText($file, '{"IndexSearchEngine":1,"PathEnumerationEngine":1}', (New-Object Text.UTF8Encoding $false))
+    return 'ok'
+}
+
+# --- Programme der Grafikkartenhersteller ------------------------------------------
+
+# Beide gibt es nicht in winget. Die Adresse steht deshalb auf der Downloadseite des Herstellers,
+# und gestartet wird nur, was der Hersteller selbst signiert hat.
+$script:ZtVendors = @{
+    nvidia = @{
+        Name = 'NVIDIA App'; Installed = '^NVIDIA App\b'; Page = 'https://www.nvidia.com/en-us/software/nvidia-app/'; Signer = 'O=NVIDIA Corporation'
+        Link = 'https://us\.download\.nvidia\.com/nvapp/client/[\d.]+/{0}/NVIDIA_app_v[\d.]+_{0}\.exe'; Arguments = '-s -noreboot -noeula -nofinish'
+    }
+    amd    = @{
+        Name = 'AMD Software'; Installed = '^AMD (Software|Chipset Software)'; Page = 'https://www.amd.com/en/support/download/drivers.html'; Signer = 'O="?Advanced Micro Devices'
+        Link = 'https://drivers\.amd\.com/drivers/installer/[\w./-]+minimalsetup[\w.-]+_web\.exe'; Arguments = '-INSTALL'
+    }
+}
+
+# Funktioniert auch ohne Treiber: Dann meldet Windows das Gerät nur über seine PCI-Klasse (03 = Grafik).
+function Test-ZtVendorHardware {
+    param([string]$Vendor)
+    $devices = @(Get-CimInstance Win32_PnPEntity -ErrorAction Stop | Where-Object { $_.PNPDeviceID -like 'PCI\*' })
+    $graphics = @($devices | Where-Object { $_.PNPClass -eq 'Display' -or @($_.CompatibleID) -match '^PCI\\CC_03' })
+    if ($Vendor -eq 'nvidia') { return @($graphics | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_10DE*' }).Count -gt 0 }
+    # AMD: Radeon oder ein Ryzen-Mainboard. In einer VM meldet sich zwar die CPU, aber kein Chipsatz.
+    return @($graphics | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_1002*' }).Count -gt 0 -or @($devices | Where-Object { $_.PNPDeviceID -like 'PCI\VEN_1022*' }).Count -gt 0
+}
+
+function Test-ZtVendorInstalled {
+    param([string]$Vendor)
+    $entries = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue)
+    return @($entries | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match $script:ZtVendors[$Vendor].Installed }).Count -gt 0
+}
+
+function Save-ZtVendorSetup {
+    param([string]$Vendor)
+    $ProgressPreference = 'SilentlyContinue'
+    $info = $script:ZtVendors[$Vendor]
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $page = [string](Invoke-WebRequest -Uri $info.Page -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+    $link = [regex]::Match($page, $info.Link.Replace('{0}', $arch)).Value
+    if (-not $link) { throw (Get-ZtText 'vendor.noLink' $info.Name $info.Page) }
+    $file = Join-Path $script:ZtDataDir ([IO.Path]::GetFileName(([Uri]$link).LocalPath))
+    # AMD gibt die Datei nur heraus, wenn man von der eigenen Downloadseite kommt.
+    Invoke-WebRequest -Uri $link -OutFile $file -Headers @{ Referer = $info.Page } -UseBasicParsing -TimeoutSec 1800 -ErrorAction Stop
+    $signature = Get-AuthenticodeSignature -LiteralPath $file
+    if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch $info.Signer) {
+        Remove-Item -LiteralPath $file -Force
+        throw (Get-ZtText 'vendor.unsigned' $info.Name)
+    }
+    return $file
+}
+
+$script:ZtVendorPause = 20
+function Get-ZtVendorManualPath { param([string]$Name) return Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$Name Setup.exe" }
+
+function Invoke-ZtVendorStep {
+    param($Step, [int]$TimeoutMinutes = 15)
+    $info = $script:ZtVendors[[string]$Step.vendor]
+    if (-not (Test-ZtVendorHardware $Step.vendor) -or (Test-ZtVendorInstalled $Step.vendor)) { return 'unchanged' }
+    # Das Programm liegt schon auf dem Desktop: Ab hier entscheidet der Nutzer.
+    $manual = Get-ZtVendorManualPath $info.Name
+    if (Test-Path -LiteralPath $manual) { return 'unchanged' }
+
+    $file = Save-ZtVendorSetup $Step.vendor
+    $end = (Get-Date).AddMinutes($TimeoutMinutes)
+    $process = Start-Process -FilePath $file -ArgumentList $info.Arguments -PassThru
+    $null = $process.WaitForExit($TimeoutMinutes * 60000)
+    # Das AMD-Programm entpackt sich und übergibt an ein zweites, das einen Moment zum Starten braucht.
+    if ($Step.vendor -eq 'amd') { Start-Sleep -Seconds $script:ZtVendorPause }
+    while ((Get-Date) -lt $end -and (Get-Process AMDSoftwareInstaller, ATISetup, InstallManagerApp -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }
+    if (Test-ZtVendorInstalled $Step.vendor) {
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+        return 'ok'
+    }
+    Copy-Item -LiteralPath $file -Destination $manual -ErrorAction Stop
+    Write-Zt (Get-ZtText 'vendor.manual' $info.Name) -Level warn
     return 'ok'
 }
 

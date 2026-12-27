@@ -53,7 +53,7 @@ function Add-ZtActionList {
         foreach ($action in ($Actions | Where-Object { $_.category -eq $category })) {
             $content = New-Object Windows.Controls.StackPanel
             $null = $content.Children.Add((New-ZtText -Text $action.title))
-            if (-not $Compact) { $null = $content.Children.Add((New-ZtText -Text $action.description -Size 12 -Color 'Muted')) }
+            if (-not $Compact -and $action.description) { $null = $content.Children.Add((New-ZtText -Text $action.description -Size 12 -Color 'Muted')) }
             $check = New-Object Windows.Controls.CheckBox
             $check.Content = $content
             $check.Margin = '0,4,12,6'
@@ -169,7 +169,7 @@ function Start-ZtWorker {
     $null = $script:ZtPs.AddScript({
         $ErrorActionPreference = 'Stop'
         try {
-            foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
+            foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
             Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job -Language $job.Language
             $job.Result = switch ($job.Mode) {
                 'undo' { Invoke-ZtUndo }

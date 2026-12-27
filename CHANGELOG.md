@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Drivers on the drive or ISO: storage drivers so that Setup finds the drive, network drivers so that the new PC gets online.
+  Choose hardware by name or hardware ID, take the drivers of the current PC or add your own
+- NVIDIA App and AMD Software are installed from the manufacturer if the matching hardware is present (Recommended and Thorough)
+- 54 regions instead of 5
+- Without internet, the Wi-Fi list opens on the new PC
+
 ## 0.5.0
 
 - English is now the default language. ZeroTouchWin follows the language of Windows, and it can be changed at the bottom left

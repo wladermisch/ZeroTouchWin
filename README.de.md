@@ -5,7 +5,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand (0.5):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.6):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
@@ -18,7 +18,7 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 ## Automatische Installation
 
 Der Assistent führt in sechs Schritten durch Medium, Windows, Benutzerkonto, Einstellungen und Programme.
-Vom eigenen PC wird dabei nichts übernommen. Die Auswahl wird für den nächsten Stick gemerkt.
+Vom eigenen PC wird dabei nichts übernommen, außer du wählst seine Treiber aus. Die Auswahl wird für den nächsten Stick gemerkt.
 
 **Stick aus ISO (empfohlen):** Original-ISO wählen oder im Programm bei Microsoft herunterladen, Stick wählen, fertig.
 Zusätzliche Programme wie Rufus sind nicht nötig. Der Stick wird komplett gelöscht, vorher kommt eine Rückfrage.
@@ -49,6 +49,23 @@ Für das Willkommensfenster gibt es kurz ein Hilfskonto namens „ZtSetup“. Es
 Das neue Konto ist Administrator.
 
 > **Achtung:** Beim Wählen der Partition können Daten gelöscht werden. ZeroTouchWin wählt nie selbst eine Festplatte aus.
+
+### Treiber
+
+Manche PCs zeigen im Setup keine Festplatte an oder haben danach kein WLAN. Deshalb legt der Assistent auf Wunsch
+Treiber dazu. Vorausgewählt ist die gängige Hardware der letzten Jahre, der Stick bleibt so für jeden PC brauchbar.
+
+- **Nach Name suchen**, zum Beispiel „AX211“ oder „RTL8125“, oder eine Hardware-ID aus dem Geräte-Manager eintragen.
+- **Treiber dieses PCs** mitnehmen, wenn genau dieser PC neu installiert wird.
+- **Eigene Treiber** von der Website des Herstellers hinzufügen, vorher entpackt.
+
+Die Treiber kommen aus dem [Update-Katalog von Microsoft](https://www.catalog.update.microsoft.com) und werden mit der dort
+genannten Prüfsumme verglichen. Speichertreiber lädt das Setup selbst, Netzwerktreiber installiert das neue Windows beim
+ersten Start. Alle anderen Treiber holt Windows Update.
+
+Hat der PC eine NVIDIA-Grafikkarte, eine AMD-Grafikkarte oder einen AMD-Chipsatz, lädt ZeroTouchWin außerdem die NVIDIA App
+oder das Erkennungsprogramm von AMD direkt vom Hersteller. Gestartet wird es nur mit gültiger Signatur des Herstellers.
+Lässt sich die Installation nicht bestätigen, liegt das Setup auf dem Desktop.
 
 ### Prüfung der ISO
 
@@ -98,8 +115,9 @@ Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgesc
 
 - Vor dem Lauf auf einem bestehenden PC entsteht ein Wiederherstellungspunkt. Klappt das nicht, wird nichts verändert.
 - Jeder alte Wert wird vor der Änderung gespeichert und lässt sich zurücksetzen.
-- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget), `oscdimg`
-  und für das Downloadfenster der Browserbaustein WebView2, beide von Microsoft und mit geprüfter Prüfsumme.
+- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget), NVIDIA App und AMD Software
+  mit geprüfter Signatur des Herstellers sowie Treiber, `oscdimg` und für das Downloadfenster der Browserbaustein WebView2,
+  alle drei von Microsoft und mit geprüfter Prüfsumme.
 - Auf dem Stick und in der ISO steht kein Passwort.
 - Das Windows-Abbild von Microsoft bleibt unverändert, die Hardwareprüfung (TPM, Secure Boot) ebenfalls.
 - Defender, Windows Update, Edge, WebView2 und der Store bleiben erhalten. Es gibt keinen Registry-Cleaner.
@@ -116,7 +134,8 @@ Protokoll, Bericht und Sicherung liegen in `%LOCALAPPDATA%\ZeroTouchWin`.
 
 ## Anpassen
 
-- `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`)
+- `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`, `vendor`)
+- `config/drivers.json`: die Hardwareliste für die Treiber
 - `config/presets.json`: Profile
 - `lang/`: alle Texte, eine Datei pro Sprache. Übersetzungen sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 
