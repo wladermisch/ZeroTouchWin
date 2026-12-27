@@ -525,6 +525,7 @@ Test-That 'ISO-Aufruf ist für beide Architekturen richtig' {
     Assert ($a.Contains('-bootdata:1#pEF') -and -not $a.Contains('etfsboot')) $a
 }
 
+$ProgressPreference = 'SilentlyContinue' # Mit Balken lädt Windows PowerShell um ein Vielfaches langsamer.
 Write-Host 'Regionen und Treiber'
 Test-That 'Regionen: Windows kennt jede Kultur, Tastatur und Zeitzone' {
     Assert ($script:ZtRegions.Count -ge 50)
@@ -665,7 +666,7 @@ if ($onWindows) {
         # Nur exportieren. Den Treiber der eigenen Netzwerkkarte neu zu installieren, kappt dem Testserver die Verbindung.
         $folder = Join-Path $data 'pc-treiber'; $null = New-Item -ItemType Directory $folder
         $count = Export-ZtPcDrivers $folder
-        Assert (@(Get-ChildItem $folder -Directory | Where-Object { Test-ZtNetworkDriver $_.FullName }).Count -eq $count) "$count Treiber"
+        Assert (@(Get-ChildItem $folder -Directory | Where-Object { Test-ZtNetworkDriver $_.FullName }).Count -eq $count) "$count Treiber: $((Get-ChildItem $folder -Recurse -File | ForEach-Object { if ($_.Extension -eq '.inf') { $_.Name; Get-Content $_.FullName | Select-String 'class' | Select-Object -First 6 } }) -join ' | ')"
     }
     Test-That 'Echt: AMD und NVIDIA liefern signierte Programme' {
         foreach ($vendor in 'amd', 'nvidia') { $f = Save-ZtVendorSetup $vendor; Write-Host "        $(Split-Path $f -Leaf), $([int]((Get-Item $f).Length / 1MB)) MB"; Remove-Item $f }

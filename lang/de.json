@@ -298,6 +298,7 @@
   "drivers.cancelled": "Abgebrochen. Es wurde nichts verändert.",
   "drivers.count": "{0} von {1} Treibergruppen",
   "drivers.countFolder": "eigene Ordner: {0}",
+  "drivers.countIds": "eigene Hardware-IDs: {0}",
   "drivers.countNone": "Keine zusätzlichen Treiber",
   "drivers.countPc": "Treiber dieses PCs",
   "drivers.done": "Treiber sind bereit ({0} MB).",

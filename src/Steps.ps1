@@ -201,6 +201,7 @@ function Test-ZtVendorInstalled {
 
 function Save-ZtVendorSetup {
     param([string]$Vendor)
+    $ProgressPreference = 'SilentlyContinue'
     $info = $script:ZtVendors[$Vendor]
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $page = [string](Invoke-WebRequest -Uri $info.Page -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content

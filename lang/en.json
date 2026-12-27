@@ -298,6 +298,7 @@
   "drivers.cancelled": "Cancelled. Nothing was changed.",
   "drivers.count": "{0} of {1} driver groups",
   "drivers.countFolder": "own folders: {0}",
+  "drivers.countIds": "own hardware IDs: {0}",
   "drivers.countNone": "No additional drivers",
   "drivers.countPc": "drivers of this PC",
   "drivers.done": "Drivers ready ({0} MB).",

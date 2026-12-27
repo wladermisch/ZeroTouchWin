@@ -7,8 +7,8 @@ function Get-ZtDefaultDrivers {
 function Get-ZtDriverSummary {
     param([hashtable]$Drivers)
     $parts = @()
-    $count = @($Drivers.Hardware).Count + @($Drivers.Ids).Count
-    if ($count) { $parts += Get-ZtText 'drivers.count' $count (@(Get-ZtHardware).Count) }
+    if (@($Drivers.Hardware).Count) { $parts += Get-ZtText 'drivers.count' @($Drivers.Hardware).Count (@(Get-ZtHardware).Count) }
+    if (@($Drivers.Ids).Count) { $parts += Get-ZtText 'drivers.countIds' @($Drivers.Ids).Count }
     if ($Drivers.ThisPc) { $parts += Get-ZtText 'drivers.countPc' }
     if (@($Drivers.Folders).Count) { $parts += Get-ZtText 'drivers.countFolder' @($Drivers.Folders).Count }
     if (-not $parts.Count) { return Get-ZtText 'drivers.countNone' }
