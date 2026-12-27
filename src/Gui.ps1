@@ -163,6 +163,7 @@ function Receive-ZtEvents {
 function Initialize-ZtWindow {
     $script:ZtUi = Import-ZtWindow 'MainWindow'
     $ui = $script:ZtUi
+    $ui.Window.Title = "ZeroTouchWin $($script:ZtVersion)"
     $ui.Checks = Add-ZtActionList -Panel $ui.ActionList -Actions (Get-ZtActions) -OnClick { $script:ZtUi.PresetHint.Text = 'Eigene Auswahl'; Update-ZtCount }
 
     $script:ZtTimer = New-Object Windows.Threading.DispatcherTimer

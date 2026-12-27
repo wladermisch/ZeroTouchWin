@@ -3,12 +3,14 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand:** Bitte zuerst in einer virtuellen Maschine mit Snapshot testen.
+> **Erste Version (0.1):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
 
-1. ZIP-Datei vollständig entpacken.
+1. ZIP-Datei der [neuesten Version](https://github.com/wladermisch/ZeroTouchWin/releases/latest) laden und vollständig entpacken.
 2. `Start.bat` doppelklicken und die Administratorabfrage bestätigen.
+   Die Dateien sind nicht signiert, Windows kann deshalb vor dem Start warnen.
 3. Diesen PC aufräumen oder über „Stick oder ISO erstellen“ den Assistenten öffnen.
 
 ## Automatische Installation

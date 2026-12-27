@@ -1,5 +1,7 @@
 ﻿# Protokoll, Ereignisse, Systemprüfungen und Registry-Zugriff.
 
+$script:ZtVersion = '0.1.0'
+
 function Initialize-Zt {
     param(
         [Parameter(Mandatory)][string]$Root,
@@ -12,6 +14,7 @@ function Initialize-Zt {
     $null = New-Item -ItemType Directory -Force -Path $DataDir
     $script:ZtRunId = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss-fff'
     $script:ZtLogPath = Join-Path $DataDir "log_$($script:ZtRunId).txt"
+    Add-Content -LiteralPath $script:ZtLogPath -Value "ZeroTouchWin $($script:ZtVersion), Windows $([Environment]::OSVersion.Version)" -Encoding UTF8
 }
 
 # Schreibt ins Protokoll und meldet das Ereignis an die Oberfläche oder die Konsole.

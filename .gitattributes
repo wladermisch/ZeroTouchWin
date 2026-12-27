@@ -2,3 +2,7 @@
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.xaml text eol=crlf
+# Nicht im Download-Paket
+/tests export-ignore
+/.github export-ignore
+.gitattributes export-ignore
