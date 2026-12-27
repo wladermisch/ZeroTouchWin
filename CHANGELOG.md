@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Several profiles on one USB drive or ISO: save them in the last step of the wizard, then choose one on the new PC
+- The wizard remembers the driver selection, and saved settings files contain it too
+- A note appears when a new version is available. It can be turned off, and nothing is installed automatically
+
 ## 0.7.2
 
 - Drivers are downloaded in parallel instead of one after another

@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update') { . (Join-Path $root "src/$file.ps1") }
 $null = New-Item -ItemType Directory -Force $OutDir
 Initialize-Zt -Root $root -DataDir (Join-Path ([IO.Path]::GetTempPath()) "ZtShots_$PID") -Language 'en'
 
@@ -22,6 +22,7 @@ function Save-Window {
 
 Initialize-ZtWindow
 Save-Window $script:ZtUi.Window 'haupt'
+Show-ZtUpdate '9.9.9'; Save-Window $script:ZtUi.Window 'haupt-neue-version'
 Switch-ZtTheme; Save-Window $script:ZtUi.Window 'haupt-hell'; Switch-ZtTheme
 $script:ZtUi.SearchBox.Text = 'pdf'; Save-Window $script:ZtUi.Window 'haupt-suche'
 Set-ZtLanguage 'de'; Initialize-ZtWindow; Save-Window $script:ZtUi.Window 'haupt-deutsch'
@@ -51,7 +52,14 @@ $script:ZtWizCheck = @{ Job = $null; Status = 'unknown'; Text = Get-ZtText 'chec
 $script:ZtWiz.CheckText.Text = Get-ZtText 'check.warning' (Get-ZtText 'check.unknown' 'ABC')
 Set-ZtTextColor $script:ZtWiz.CheckText 'Error'
 foreach ($page in 1, 6) { Set-ZtWizardPage $page; Save-Window $script:ZtWiz.Window "assistent$page-unbestaetigt" }
+$script:ZtWizProfiles = @([pscustomobject]@{ Name = 'Office'; Use = $true; Actions = @('app-bing', 'prog-vlc') }, [pscustomobject]@{ Name = 'Gaming'; Use = $true; Actions = @('app-bing', 'ui-dunkel', 'prog-steam', 'prog-discord') })
+$script:ZtWiz.ProfileCheck.IsChecked = $true; $script:ZtWizCheck.Status = 'ok'; $script:ZtWizCheck.Text = 'Original from Microsoft (26H2, English)'
+Update-ZtWizardProfiles; Set-ZtWizardPage 6; Save-Window $script:ZtWiz.Window 'assistent6-profile'
 Initialize-ZtDriverWindow (Get-ZtDefaultDrivers); Save-Window $script:ZtDrv.Window 'treiber'
+Initialize-ZtWelcome -ActionIds @() -Profiles @([pscustomobject]@{ name = 'Office'; actions = @('app-bing') }, [pscustomobject]@{ name = 'Gaming'; actions = @('ui-dunkel', 'prog-vlc') })
+$script:ZtWelcome.ProfileList.Children[1].IsChecked = $true; Save-Window $script:ZtWelcome.Window 'willkommen-profile'
+Initialize-ZtWelcome -ActionIds @() -ProfileOnly -Profiles @([pscustomobject]@{ name = 'Office'; actions = @('app-bing') }, [pscustomobject]@{ name = 'Gaming'; actions = @('ui-dunkel', 'prog-vlc') })
+Save-Window $script:ZtWelcome.Window 'willkommen-nur-profil'
 Initialize-ZtWelcome -ActionIds 'ui-dunkel', 'prog-firefox', 'prog-vlc', 'prog-libreoffice', 'prog-7zip'
 Save-Window $script:ZtWelcome.Window 'willkommen'
 Set-ZtLanguage 'de'

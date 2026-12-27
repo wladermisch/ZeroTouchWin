@@ -322,7 +322,7 @@ function Add-ZtToMedia {
     foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'lang', 'ui', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
         Copy-Item -LiteralPath (Join-Path $script:ZtRoot $item) -Destination $payload -Recurse -ErrorAction Stop
     }
-    $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds) } | ConvertTo-Json
+    $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds); profiles = @($Setup.Profiles | Where-Object { $_ }) } | ConvertTo-Json -Depth 5
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $payload 'unattend.json'), $plan, $utf8)
     Set-ZtMediaDrivers -Path $Path -DriverFolder $DriverFolder

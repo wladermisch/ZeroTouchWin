@@ -73,7 +73,7 @@ function Invoke-ZtUserSetup {
     param($Plan)
     if (-not (Test-ZtResumeTask)) { Register-ZtResume }
     Write-Zt (Get-ZtText 'first.welcome')
-    $answer = Show-ZtWelcome -ActionIds @($Plan.actions)
+    $answer = Show-ZtWelcome -ActionIds @($Plan.actions) -Profiles @($Plan.profiles | Where-Object { $_ })
     New-ZtUserAccount -Name $answer.User
     $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; actions = @($answer.Actions) } | ConvertTo-Json
     [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), $json, (New-Object Text.UTF8Encoding $false))
@@ -84,9 +84,22 @@ function Invoke-ZtUserSetup {
     Restart-ZtComputer -Seconds 5
 }
 
+# Fester Name, aber mehrere Profile: Dann erscheint nur die Frage nach dem Profil.
+function Select-ZtPlanProfile {
+    param($Plan)
+    # Startet jemand vorher neu, kommt die Frage bei der nächsten Anmeldung wieder.
+    if (-not (Test-ZtResumeTask)) { Register-ZtResume }
+    Write-Zt (Get-ZtText 'first.profile')
+    $answer = Show-ZtWelcome -ActionIds @() -Profiles @($Plan.profiles) -ProfileOnly
+    $new = [pscustomobject]@{ version = 1; askUser = $false; user = $Plan.user; setupAccount = $Plan.setupAccount; actions = @($answer.Actions) }
+    [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), ($new | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    return $new
+}
+
 function Invoke-ZtFirstLogon {
     $plan = Read-ZtJson (Join-Path $script:ZtRoot 'unattend.json')
     if ($plan.askUser) { Invoke-ZtUserSetup $plan; return }
+    if (@($plan.profiles | Where-Object { $_ }).Count) { $plan = Select-ZtPlanProfile $plan }
     Remove-ZtSetupAccount -Name $plan.setupAccount
     $ids = @($plan.actions)
     $programs = @($ids | Where-Object { (Test-ZtNeedsInternet $_) })

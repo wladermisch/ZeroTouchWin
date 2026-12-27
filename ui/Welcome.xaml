@@ -14,18 +14,24 @@
     <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,8,0,0"/>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="0,0,10,0">
-        <TextBlock Text="@welcome.name" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <TextBox Name="NameBox" ToolTip="@tip.user" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
-        <TextBlock Text="@welcome.nameHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
-        <TextBlock Text="@welcome.theme" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-          <RadioButton Name="LightRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.light" IsChecked="True" Margin="0,0,28,0"/>
-          <RadioButton Name="DarkRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.dark"/>
+        <StackPanel Name="ProfilePanel" Margin="0,0,0,10">
+          <TextBlock Text="@welcome.profile" FontWeight="SemiBold" Margin="0,0,0,8"/>
+          <StackPanel Name="ProfileList" ToolTip="@tip.welcomeProfile"/>
         </StackPanel>
-        <TextBlock Text="@welcome.startButton" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-          <RadioButton Name="CenterRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.center" IsChecked="True" Margin="0,0,28,0"/>
-          <RadioButton Name="LeftRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.left"/>
+        <StackPanel Name="PersonPanel">
+          <TextBlock Text="@welcome.name" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <TextBox Name="NameBox" ToolTip="@tip.user" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
+          <TextBlock Text="@welcome.nameHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+          <TextBlock Text="@welcome.theme" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+            <RadioButton Name="LightRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.light" IsChecked="True" Margin="0,0,28,0"/>
+            <RadioButton Name="DarkRadio" ToolTip="@tip.welcomeTheme" GroupName="Theme" Content="@welcome.dark"/>
+          </StackPanel>
+          <TextBlock Text="@welcome.startButton" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+            <RadioButton Name="CenterRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.center" IsChecked="True" Margin="0,0,28,0"/>
+            <RadioButton Name="LeftRadio" ToolTip="@tip.welcomeStart" GroupName="Taskbar" Content="@welcome.left"/>
+          </StackPanel>
         </StackPanel>
         <StackPanel Name="ProgramPanel">
           <TextBlock Text="@welcome.programs" FontWeight="SemiBold" Margin="0,0,0,6"/>

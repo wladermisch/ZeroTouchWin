@@ -19,12 +19,13 @@ function Initialize-ZtWizard {
     $wiz.EditionBox.SelectedIndex = 0
     $wiz.RegionBox.SelectedIndex = [array]::IndexOf(@($regions | ForEach-Object { $_.Key }), (Get-ZtDefaultRegion))
     Select-ZtWizardPreset 'empfohlen'
+    $script:ZtWizDrivers = Get-ZtDefaultDrivers
+    $script:ZtWizProfiles = @(Get-ZtProfiles)
     Import-ZtWizardChoices
 
     foreach ($name in 'StickRadio', 'UsbRadio', 'IsoRadio') { $wiz[$name].Add_Checked({ Update-ZtWizardMedium }) }
     foreach ($name in 'AskRadio', 'FixedRadio') { $wiz[$name].Add_Checked({ $script:ZtWiz.UserBox.IsEnabled = [bool]$script:ZtWiz.FixedRadio.IsChecked }) }
     $wiz.UserBox.IsEnabled = [bool]$wiz.FixedRadio.IsChecked
-    $script:ZtWizDrivers = Get-ZtDefaultDrivers
     $wiz.DriverText.Text = Get-ZtDriverSummary $script:ZtWizDrivers
     $wiz.DriverButton.Add_Click({
         $chosen = Show-ZtDriverWindow -Owner $script:ZtWiz.Window -Drivers $script:ZtWizDrivers
@@ -62,7 +63,7 @@ function Initialize-ZtWizard {
         $settings = Open-ZtSettingsDialog $script:ZtWiz.Window
         if ($settings) { Set-ZtWizardSettings $settings }
     })
-    $wiz.SaveButton.Add_Click({ Save-ZtSettingsDialog -Owner $script:ZtWiz.Window -ActionIds (Get-ZtWizardSelection) -Setup (Get-ZtWizardSetup) })
+    $wiz.SaveButton.Add_Click({ Save-ZtSettingsDialog -Owner $script:ZtWiz.Window -ActionIds (Get-ZtWizardSelection) -Setup (Get-ZtWizardSetup) -Drivers $script:ZtWizDrivers })
     $wiz.CleanButton.Add_Click({
         $item = $script:ZtWiz.DriveBox.SelectedItem
         if (-not $item) { return }
@@ -74,6 +75,14 @@ function Initialize-ZtWizard {
     $wiz.MinimalRadio.Add_Click({ Select-ZtWizardPreset 'minimal' })
     $wiz.RecommendedRadio.Add_Click({ Select-ZtWizardPreset 'empfohlen' })
     $wiz.ThoroughRadio.Add_Click({ Select-ZtWizardPreset 'gruendlich' })
+    $wiz.ProfileCheck.Add_Click({ Update-ZtWizardProfiles; Update-ZtWizardStatus })
+    $wiz.ProfileButton.Add_Click({ Add-ZtWizardProfile })
+    # Enter im Namensfeld soll das Profil speichern und nicht schon das Medium erstellen.
+    $wiz.ProfileBox.Add_PreviewKeyDown({
+        param($sender, $eventArgs)
+        if ($eventArgs.Key -eq 'Return') { $eventArgs.Handled = $true; Add-ZtWizardProfile }
+    })
+    Update-ZtWizardProfiles
     $wiz.BackButton.Add_Click({ Set-ZtWizardPage ($script:ZtWizPage - 1) })
     $wiz.NextButton.Add_Click({ Step-ZtWizard })
     Initialize-ZtSearch -Box $wiz.SearchBox -Panel $wiz.SettingsList
@@ -238,6 +247,98 @@ function Update-ZtWizardStatus {
     if ($script:ZtWizPage -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
 }
 
+# --- Mehrere Profile zur Wahl am neuen PC -------------------------------------
+
+function Get-ZtProfileCount {
+    param([string[]]$Ids)
+    $programs = @($Ids | Where-Object { $_ -like 'prog-*' }).Count
+    return Get-ZtText 'wizard.profileCount' ($Ids.Count - $programs) $programs
+}
+
+function Update-ZtWizardProfiles {
+    $wiz = $script:ZtWiz
+    $wiz.ProfileArea.Visibility = if ($wiz.ProfileCheck.IsChecked) { 'Visible' } else { 'Collapsed' }
+    $wiz.ProfileList.Children.Clear()
+    foreach ($entry in $script:ZtWizProfiles) {
+        $row = New-Object Windows.Controls.DockPanel
+        $row.Margin = '0,0,0,6'
+        foreach ($kind in 'delete', 'edit') {
+            $button = New-Object Windows.Controls.Button
+            $button.Tag = $entry.Name
+            $button.Margin = '8,0,0,0'
+            $button.Padding = '10,4'
+            [Windows.Controls.DockPanel]::SetDock($button, 'Right')
+            if ($kind -eq 'edit') {
+                $button.Content = Get-ZtText 'wizard.profileEdit'
+                Set-ZtTip $button (Get-ZtText 'tip.profileEdit')
+                $button.Add_Click({ param($sender) Open-ZtWizardProfile $sender.Tag })
+            }
+            else {
+                $button.Content = Get-ZtText 'common.remove'
+                Set-ZtTip $button (Get-ZtText 'tip.profileDelete')
+                $button.Add_Click({ param($sender) Remove-ZtWizardProfile $sender.Tag })
+            }
+            $null = $row.Children.Add($button)
+        }
+        $check = New-Object Windows.Controls.CheckBox
+        $check.Content = "$($entry.Name) ($(Get-ZtProfileCount $entry.Actions))"
+        $check.IsChecked = $entry.Use
+        $check.Tag = $entry.Name
+        $check.VerticalAlignment = 'Center'
+        Set-ZtTip $check (Get-ZtText 'tip.profileUse')
+        $check.Add_Click({
+            param($sender)
+            foreach ($item in $script:ZtWizProfiles) { if ($item.Name -eq $sender.Tag) { $item.Use = [bool]$sender.IsChecked } }
+            Save-ZtProfiles $script:ZtWizProfiles
+            Update-ZtWizardStatus
+        })
+        $null = $row.Children.Add($check)
+        $null = $wiz.ProfileList.Children.Add($row)
+    }
+}
+
+# Speichert Einstellungen und Programme unter einem Namen. Ein vorhandener Name wird ersetzt.
+function Add-ZtWizardProfile {
+    $wiz = $script:ZtWiz
+    $wiz.ErrorText.Text = ''
+    $name = $wiz.ProfileBox.Text.Trim()
+    if (-not $name) { $wiz.ErrorText.Text = Get-ZtText 'wizard.profileName'; return }
+    $new = [pscustomobject]@{ Name = $name; Use = $true; Actions = @(Get-ZtWizardSelection) }
+    $replaced = $false
+    $list = @(foreach ($entry in $script:ZtWizProfiles) { if ($entry.Name -eq $name) { $new; $replaced = $true } else { $entry } })
+    if (-not $replaced) { $list += $new }
+    $script:ZtWizProfiles = $list
+    Save-ZtProfiles $list
+    $wiz.ProfileBox.Text = ''
+    Update-ZtWizardProfiles
+    Update-ZtWizardStatus
+}
+
+function Remove-ZtWizardProfile {
+    param([string]$Name)
+    if (-not (Show-ZtMessage -Owner $script:ZtWiz.Window -Text (Get-ZtText 'wizard.profileDeleteAsk' $Name) -Yes (Get-ZtText 'common.remove'))) { return }
+    $script:ZtWizProfiles = @($script:ZtWizProfiles | Where-Object { $_.Name -ne $Name })
+    Save-ZtProfiles $script:ZtWizProfiles
+    Update-ZtWizardProfiles
+    Update-ZtWizardStatus
+}
+
+# Übernimmt ein Profil in die Auswahl und springt zu den Einstellungen.
+function Open-ZtWizardProfile {
+    param([string]$Name)
+    $entry = $script:ZtWizProfiles | Where-Object { $_.Name -eq $Name } | Select-Object -First 1
+    foreach ($key in $script:ZtWiz.Checks.Keys) { $script:ZtWiz.Checks[$key].IsChecked = ($entry.Actions -contains $key) }
+    Update-ZtWizardProfile $Name
+    $script:ZtWiz.ProfileBox.Text = $Name
+    Set-ZtWizardPage 2
+}
+
+# Nur wenn am neuen PC gefragt werden soll, sonst gilt allein die Auswahl im Assistenten.
+function Get-ZtWizardProfileChoice {
+    if (-not $script:ZtWiz.ProfileCheck.IsChecked) { return }
+    return $script:ZtWizProfiles | Where-Object { $_.Use } | ForEach-Object { [pscustomobject]@{ name = $_.Name; actions = @($_.Actions) } }
+}
+
 function Confirm-ZtUnknownIso {
     $text = (Get-ZtText 'check.ask')
     return Show-ZtMessage -Owner $script:ZtWiz.Window -Text $text -Title (Get-ZtText 'check.askTitle') -Yes (Get-ZtText 'check.askYes') -Danger
@@ -250,6 +351,11 @@ function Set-ZtWizardSettings {
     if ($null -ne $Settings.AskUser) { $wiz.AskRadio.IsChecked = $Settings.AskUser; $wiz.FixedRadio.IsChecked = -not $Settings.AskUser }
     foreach ($pair in @($wiz.EditionBox, $Settings.Edition), @($wiz.RegionBox, $Settings.Region)) {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
+    }
+    if ($Settings.Drivers) {
+        # Eigene Ordner und die Treiber dieses PCs stehen nicht in der Datei und bleiben, wie sie sind.
+        $script:ZtWizDrivers = @{ Hardware = $Settings.Drivers.Hardware; Ids = $Settings.Drivers.Ids; Folders = $script:ZtWizDrivers.Folders; ThisPc = $script:ZtWizDrivers.ThisPc }
+        $wiz.DriverText.Text = Get-ZtDriverSummary $script:ZtWizDrivers
     }
     Update-ZtWizardProfile (Get-ZtText 'preset.file')
 }
@@ -312,6 +418,7 @@ function Get-ZtWizardSetup {
         Computer = $wiz.ComputerBox.Text.Trim()
         Edition  = $wiz.EditionBox.SelectedItem.Tag
         Region   = $wiz.RegionBox.SelectedItem.Tag
+        Profiles = @(Get-ZtWizardProfileChoice)
     }
 }
 
@@ -333,9 +440,12 @@ function Get-ZtWizardSummary {
         $(if ($setup.Computer) { (Get-ZtText 'summary.computer' $setup.Computer) } else { (Get-ZtText 'summary.computerRandom') })
         $(if ($setup.AskUser) { (Get-ZtText 'summary.accountAsk') } else { (Get-ZtText 'summary.account' $setup.User) })
         (Get-ZtText 'summary.drivers' (Get-ZtDriverSummary $script:ZtWizDrivers))
-        (Get-ZtText 'summary.profile' $(if ($preset) { $preset.title } else { Get-ZtText 'preset.custom' }))
-        (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
-        $(if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') })
+        $(if ($wiz.ProfileCheck.IsChecked) { (Get-ZtText 'summary.profileAsk' (@($setup.Profiles | ForEach-Object { $_.name }) -join ', ')) }
+        else {
+            (Get-ZtText 'summary.profile' $(if ($preset) { $preset.title } else { Get-ZtText 'preset.custom' }))
+            (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
+            if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') }
+        })
         ''
         (Get-ZtText 'summary.note')
     )
@@ -367,9 +477,11 @@ function Test-ZtWizardPage {
             Assert-ZtSetup $setup
         }
         6 {
+            if ($wiz.ProfileCheck.IsChecked -and @(Get-ZtWizardProfileChoice).Count -lt 2) { throw (Get-ZtText 'wizard.needProfiles') }
             if ($wiz.UsbRadio.IsChecked) { return }
             if ($script:ZtWizCheck.Status -in 'downloading', 'running') { throw (Get-ZtText 'wizard.checking') }
-            Assert-ZtWizardIso
+            # Eine andere ISO wählt man in Schritt 1.
+            try { Assert-ZtWizardIso } catch { Set-ZtWizardPage 1; throw }
         }
     }
 }
@@ -384,8 +496,6 @@ function Step-ZtWizard {
     $wiz = $script:ZtWiz
     try { Test-ZtWizardPage }
     catch {
-        # Eine andere ISO wählt man in Schritt 1.
-        if ($script:ZtWizPage -eq 6 -and $script:ZtWizCheck.Status -in 'none', 'unknown') { Set-ZtWizardPage 1 }
         $wiz.ErrorText.Text = $_.Exception.Message
         return
     }
@@ -424,7 +534,12 @@ function Export-ZtWizardChoices {
     $json = [pscustomobject]@{
         version = 2; askUser = $setup.AskUser; user = $script:ZtWiz.UserBox.Text.Trim(); computer = $setup.Computer
         edition = $setup.Edition; region = $setup.Region; actions = @(Get-ZtWizardSelection)
-    } | ConvertTo-Json
+        askProfile = [bool]$script:ZtWiz.ProfileCheck.IsChecked
+        drivers = [ordered]@{
+            hardware = @($script:ZtWizDrivers.Hardware); ids = @($script:ZtWizDrivers.Ids); folders = @($script:ZtWizDrivers.Folders)
+            thisPc = [bool]$script:ZtWizDrivers.ThisPc; known = @(Get-ZtHardware | ForEach-Object { $_.id })
+        }
+    } | ConvertTo-Json -Depth 4
     [IO.File]::WriteAllText((Join-Path $script:ZtDataDir 'assistent.json'), $json, (New-Object Text.UTF8Encoding $false))
 }
 
@@ -442,6 +557,8 @@ function Import-ZtWizardChoices {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
     }
     foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
+    $wiz.ProfileCheck.IsChecked = $saved.askProfile -eq $true
+    $script:ZtWizDrivers = ConvertTo-ZtDriverChoice $saved.drivers
     # Bis 0.6.0 waren NVIDIA App und AMD Software nicht in jedem Profil. Einmal nachtragen, danach zählt die eigene Wahl.
     if ([int]$saved.version -lt 2) { foreach ($key in 'driver-nvidia', 'driver-amd') { $wiz.Checks[$key].IsChecked = $true } }
     Update-ZtWizardProfile (Get-ZtText 'preset.last')

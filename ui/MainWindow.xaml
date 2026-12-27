@@ -22,6 +22,7 @@
       <StackPanel Name="SidePanel" Margin="0,0,8,0">
         <TextBlock Text="ZeroTouchWin" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/>
         <TextBlock Text="@main.subtitle" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
+        <Button Name="UpdateButton" ToolTip="@tip.update" Visibility="Collapsed" Margin="0,0,0,16"/>
 
         <Button Name="WizardButton" ToolTip="@tip.wizard" Content="@main.wizard" Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentLine}" Margin="0,0,0,4"/>
         <TextBlock Text="@main.wizardHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,20"/>
@@ -40,7 +41,8 @@
 
         <CheckBox Name="RestoreCheck" ToolTip="@tip.restorePoint" IsChecked="True" Content="@main.restorePoint" Margin="0,0,0,8"/>
         <CheckBox Name="DryRunCheck" ToolTip="@tip.dryRun" Content="@main.dryRun" Margin="0,0,0,16"/>
-        <Button Name="UndoButton" ToolTip="@tip.undo" Content="@main.undo"/>
+        <Button Name="UndoButton" ToolTip="@tip.undo" Content="@main.undo" Margin="0,0,0,16"/>
+        <CheckBox Name="UpdateCheck" ToolTip="@tip.updateCheck" Content="@main.updateCheck"/>
       </StackPanel>
     </ScrollViewer>
 

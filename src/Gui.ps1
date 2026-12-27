@@ -285,8 +285,32 @@ function Initialize-ZtWindow {
         }
     })
 
+    $ui.UpdateCheck.IsChecked = Test-ZtUpdateWanted
+    $ui.UpdateCheck.Add_Click({ Save-ZtUpdateWanted ([bool]$script:ZtUi.UpdateCheck.IsChecked) })
+    $ui.UpdateButton.Add_Click({ Start-Process $script:ZtReleasePage })
+    $script:ZtUpdateTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:ZtUpdateTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+    $script:ZtUpdateTimer.Add_Tick({
+        if (-not $script:ZtUpdateJob.Async.IsCompleted) { return }
+        $script:ZtUpdateTimer.Stop()
+        Show-ZtUpdate (Receive-ZtUpdateCheck $script:ZtUpdateJob)
+    })
+    $ui.Window.Add_Loaded({
+        if (-not (Test-ZtUpdateWanted)) { return }
+        $script:ZtUpdateJob = Start-ZtUpdateCheck
+        $script:ZtUpdateTimer.Start()
+    })
+    $ui.Window.Add_Closed({ $script:ZtUpdateTimer.Stop() })
+
     Select-ZtPreset 'empfohlen'
     Set-ZtBusy $false
+}
+
+function Show-ZtUpdate {
+    param([string]$Version)
+    if (-not $Version) { return }
+    $script:ZtUi.UpdateButton.Content = Get-ZtText 'main.update' $Version
+    $script:ZtUi.UpdateButton.Visibility = 'Visible'
 }
 
 function Switch-ZtTheme {

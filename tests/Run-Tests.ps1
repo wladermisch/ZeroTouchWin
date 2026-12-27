@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync -Language 'de'
@@ -433,6 +433,32 @@ Test-That 'Einstellungen speichern und laden, fremde Dateien ablehnen' {
     Assert ((@($r.Actions) -join ',') -eq 'ui-dunkel' -and (@($r.Unknown) -join ',') -eq 'boese' -and -not $r.Edition -and -not $r.Region)
     foreach ($bad in '{"actions":[]}', 'kein json', '[]') { $bad | Set-Content $file; Assert-Throws { Import-ZtSettings $file } $bad }
 }
+Test-That 'Treiberauswahl wird gemerkt, Unbekanntes und fehlende Ordner fallen weg, neue Gruppen kommen dazu' {
+    $file = Join-Path $data 'treiberwahl.json'
+    Export-ZtSettings -Path $file -ActionIds @() -Drivers @{ Hardware = @('realtek-lan'); Ids = @('PCI\VEN_1234&DEV_ABCD'); Folders = @('C:\geheim'); ThisPc = $true }
+    Assert ((Get-Content $file -Raw) -notmatch 'geheim') 'Eigene Ordner gehören nicht in die Datei'
+    $r = (Import-ZtSettings $file).Drivers
+    Assert (($r.Hardware -join ',') -eq 'realtek-lan' -and ($r.Ids -join ',') -eq 'PCI\VEN_1234&DEV_ABCD' -and -not $r.ThisPc) 'Datei'
+    Remove-Item $file
+    $all = @(Get-ZtHardware | ForEach-Object { $_.id })
+    $r = ConvertTo-ZtDriverChoice ([pscustomobject]@{ hardware = 'realtek-lan', 'boese'; ids = @('quatsch'); folders = @($data, (Join-Path $data 'weg')); thisPc = $true; known = @($all | Where-Object { $_ -ne 'intel-vmd' }) })
+    Assert ((@($r.Hardware | Sort-Object) -join ',') -eq 'intel-vmd,realtek-lan' -and $r.Ids.Count -eq 0 -and ($r.Folders -join ',') -eq $data -and $r.ThisPc) ($r.Hardware -join ',')
+    Assert (@((ConvertTo-ZtDriverChoice $null).Hardware).Count -gt 5) 'Ohne gespeicherte Auswahl'
+}
+Test-That 'Profile: speichern, lesen, Unbekanntes fällt weg' {
+    Save-ZtProfiles @([pscustomobject]@{ Name = 'Büro'; Use = $true; Actions = @('prog-vlc', 'boese') }, [pscustomobject]@{ Name = 'Spiele'; Use = $false; Actions = @('ui-dunkel') })
+    $r = @(Get-ZtProfiles)
+    Assert ($r.Count -eq 2 -and $r[0].Name -eq 'Büro' -and $r[0].Use -and -not $r[1].Use -and ($r[0].Actions -join ',') -eq 'prog-vlc') ($r | Out-String)
+    Save-ZtProfiles @(); Assert (@(Get-ZtProfiles).Count -eq 0) 'Leere Liste'
+    Remove-Item (Join-Path $data 'profile.json')
+}
+Test-That 'Neue Version: nur höhere Nummern zählen, abschaltbar' {
+    foreach ($case in @('v9.0.0', '9.0.0'), @('v0.10.0', '0.10.0'), @('v0.9.0', ''), @('v0.8.9', ''), @('9.0.0', ''), @('v9.0.0; calc', ''), @('', '')) { Assert ((Get-ZtNewerVersion $case[0] '0.9.0') -eq $case[1]) $case[0] }
+    Assert (Test-ZtUpdateWanted) 'Standard'
+    Save-ZtUpdateWanted $false; Assert (-not (Test-ZtUpdateWanted)) 'Aus'
+    Save-ZtUpdateWanted $true; Assert (Test-ZtUpdateWanted) 'An'
+    Remove-Item (Join-Path $data 'update.txt')
+}
 Test-That 'Prüfsummen: Liste vollständig, Berechnung stimmt, neue Werte werden gemerkt' {
     $known = @(Get-ZtKnownIsos)
     Assert ($known.Count -eq 76 -and (@($known.sha256) | Select-Object -Unique).Count -eq 76) $known.Count
@@ -732,9 +758,17 @@ Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlosse
     Invoke-ZtResume
     Assert ($script:account -eq 1)
 }
+Test-That 'Fester Name mit mehreren Profilen: nur das gewählte wird eingerichtet, danach keine Frage mehr' {
+    function Show-ZtWelcome { param($ActionIds, $Profiles, [switch]$ProfileOnly) $script:asked = "$ProfileOnly $(@($Profiles).name -join '+')"; [pscustomobject]@{ User = ''; Actions = @($Profiles[1].actions) } }
+    $plan = [pscustomobject]@{ version = 1; askUser = $false; user = 'x'; setupAccount = ''; actions = @('ui-links'); profiles = @([pscustomobject]@{ name = 'A'; actions = @('app-bing') }, [pscustomobject]@{ name = 'B'; actions = @('ui-dunkel', 'prog-vlc') }) }
+    $new = Select-ZtPlanProfile $plan
+    Assert ($script:asked -eq 'True A+B') $script:asked
+    $saved = Read-ZtJson (Join-Path $script:ZtRoot 'unattend.json')
+    Assert (($new.actions -join ',') -eq 'ui-dunkel,prog-vlc' -and ($saved.actions -join ',') -eq 'ui-dunkel,prog-vlc' -and -not $saved.profiles -and $saved.user -eq 'x') 'Plan'
+}
 Test-That 'Name wird am PC gefragt: erst Konto anlegen, dann im neuen Konto einrichten' {
     $script:steps = @(); $script:ran = @(); $script:account = 0; $script:restarts = 0; $script:taskOn = $false; $script:online = $true
-    function Show-ZtWelcome { param($ActionIds) $script:steps += 'frage'; [pscustomobject]@{ User = 'Anna'; Actions = @('app-bing', 'ui-links', 'prog-vlc') } }
+    function Show-ZtWelcome { param($ActionIds, $Profiles, [switch]$ProfileOnly) $script:steps += 'frage'; [pscustomobject]@{ User = 'Anna'; Actions = @('app-bing', 'ui-links', 'prog-vlc') } }
     function New-ZtUserAccount { param($Name) $script:steps += "neu:$Name" }
     function Set-ZtAutoLogon { param($User) $script:steps += "auto:$User" }
     function Disable-ZtSetupAccount { param($Name) $script:steps += 'sperren' }
@@ -1044,6 +1078,65 @@ if ($onWindows) {
             Assert ($script:ZtWiz.Checks['driver-amd'].IsChecked -eq $case[1] -and $script:ZtWiz.Checks['app-bing'].IsChecked) "Übernahme $($case[0])"
         }
         Remove-Item $file
+    }
+    Test-That 'Assistent: mehrere Profile speichern, bearbeiten und auf das Medium geben' {
+        Initialize-ZtWizard
+        $wiz = $script:ZtWiz
+        $wiz.IsoRadio.IsChecked = $true; $wiz.IsoBox.Text = 'C:\x.iso'; $script:ZtWizCheck.Status = 'ok'; $script:ZtWizCheck.Text = 'Original'
+        $wiz.ProfileCheck.IsChecked = $true; Update-ZtWizardProfiles
+        Set-ZtWizardPage 6
+        Add-ZtWizardProfile; Assert $wiz.ErrorText.Text 'Ohne Namen'
+        Select-ZtWizardPreset 'minimal'; $wiz.ProfileBox.Text = 'Büro'; Add-ZtWizardProfile
+        Step-ZtWizard; Assert ($script:ZtWizPage -eq 6 -and $wiz.ErrorText.Text -eq (Get-ZtText 'wizard.needProfiles')) 'Ein Profil reicht nicht'
+        Select-ZtWizardPreset 'gruendlich'; $wiz.Checks['prog-vlc'].IsChecked = $true; $wiz.ProfileBox.Text = 'Spiele'; Add-ZtWizardProfile
+        Assert ($wiz.ProfileList.Children.Count -eq 2 -and $wiz.SummaryText.Text -match 'Büro, Spiele') $wiz.SummaryText.Text
+        Open-ZtWizardProfile 'Büro'
+        Assert ($script:ZtWizPage -eq 2 -and $wiz.MinimalRadio.IsChecked -and -not $wiz.Checks['prog-vlc'].IsChecked -and $wiz.ProfileBox.Text -eq 'Büro') 'Bearbeiten'
+        Add-ZtWizardProfile; Assert (@($script:ZtWizProfiles).Count -eq 2) 'Gleicher Name muss ersetzen'
+        $script:ZtWizDrivers = @{ Hardware = @('realtek-lan'); Ids = @(); Folders = @(); ThisPc = $false }
+        $setup = Get-ZtWizardSetup
+        New-TestMedia; Add-ZtToMedia -Path $media -Setup $setup -ActionIds (Get-ZtWizardSelection)
+        $plan = Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')
+        Assert ((@($plan.profiles).name -join ',') -eq 'Büro,Spiele' -and @($plan.profiles)[1].actions -contains 'prog-vlc') 'Plan auf dem Medium'
+        Export-ZtWizardChoices; Initialize-ZtWizard
+        Assert ($script:ZtWiz.ProfileCheck.IsChecked -and @($script:ZtWizProfiles).Count -eq 2 -and ($script:ZtWizDrivers.Hardware -join ',') -eq 'realtek-lan') 'Nicht gemerkt'
+        $script:ZtWiz.ProfileCheck.IsChecked = $false
+        Assert (@((Get-ZtWizardSetup).Profiles).Count -eq 0) 'Ohne Häkchen keine Frage'
+        function Show-ZtMessage { $true }
+        Remove-ZtWizardProfile 'Büro'; Assert ((@(Get-ZtProfiles).Name -join ',') -eq 'Spiele') 'Löschen'
+        Remove-Item (Join-Path $data 'assistent.json'), (Join-Path $data 'profile.json')
+    }
+    Test-That 'Willkommensfenster mit Profilen: Wahl nötig, Programme und Design folgen dem Profil' {
+        $list = @([pscustomobject]@{ name = 'Büro'; actions = @('app-bing') }, [pscustomobject]@{ name = 'Spiele'; actions = @('ui-dunkel', 'ui-links', 'prog-vlc') })
+        Initialize-ZtWelcome -ActionIds @() -Profiles $list
+        $welcome = $script:ZtWelcome
+        $welcome.NameBox.Text = 'Anna'
+        Assert-Throws { Read-ZtWelcome } 'Ohne Profil'
+        $welcome.ProfileList.Children[1].IsChecked = $true
+        Assert ($welcome.Checks.Count -eq 1 -and $welcome.DarkRadio.IsChecked -and $welcome.LeftRadio.IsChecked -and [string]$welcome.ProgramPanel.Visibility -eq 'Visible') 'Spiele'
+        $welcome.ProfileList.Children[0].IsChecked = $true
+        Assert ($welcome.Checks.Count -eq 0 -and $welcome.LightRadio.IsChecked -and $welcome.CenterRadio.IsChecked -and [string]$welcome.ProgramPanel.Visibility -eq 'Collapsed') 'Büro'
+        Assert (((Read-ZtWelcome).Actions -join ',') -eq 'app-bing')
+        Initialize-ZtWelcome -ActionIds @() -Profiles $list -ProfileOnly
+        Assert-Throws { Read-ZtWelcome } 'Nur Profil, keine Wahl'
+        $script:ZtWelcome.ProfileList.Children[1].IsChecked = $true
+        Assert (((Read-ZtWelcome).Actions -join ',') -eq 'ui-dunkel,ui-links,prog-vlc' -and [string]$script:ZtWelcome.PersonPanel.Visibility -eq 'Collapsed') 'Nur Profil'
+    }
+    Test-That 'Hinweis auf neue Version: echte Abfrage bei GitHub, Knopf erscheint nur bei Bedarf' {
+        Initialize-ZtWindow
+        Show-ZtUpdate ''; Assert ([string]$script:ZtUi.UpdateButton.Visibility -eq 'Collapsed') 'Ohne neue Version'
+        Show-ZtUpdate '9.9.9'; Assert ([string]$script:ZtUi.UpdateButton.Visibility -eq 'Visible' -and $script:ZtUi.UpdateButton.Content -match '9\.9\.9') 'Knopf'
+        if ($env:GITHUB_ACTIONS) {
+            $current = $script:ZtVersion
+            try {
+                $script:ZtVersion = '0.0.1'
+                $check = Start-ZtUpdateCheck; $null = $check.Async.AsyncWaitHandle.WaitOne(30000)
+                $found = Receive-ZtUpdateCheck $check
+                Write-Host "        Gefunden: $found"
+                if (-not $found) { Write-Host "        $(Get-Content $script:ZtLogPath -Tail 1)" }
+            }
+            finally { $script:ZtVersion = $current }
+        }
     }
     Test-That 'Assistent: Stick wird nie ohne Auswahl und Bestätigung gelöscht' {
         Initialize-ZtWizard

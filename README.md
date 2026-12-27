@@ -5,7 +5,7 @@
 Windows 11, set up cleanly: remove promotional apps, adjust privacy, customize the interface, install programs.
 On an existing PC, or automatically right after installing Windows.
 
-> **Early version (0.6):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
+> **Early version (0.8):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
 > (German, x64). Please try it in a virtual machine first and back up important data.
 
 ## Getting started
@@ -20,6 +20,10 @@ On an existing PC, or automatically right after installing Windows.
 The wizard has six steps: medium, cleanup profile (Minimal, Recommended or Thorough), Windows, user account, programs and summary.
 The ISO is downloaded and checked in the background while you make your choices.
 Nothing is copied from your own PC unless you select its drivers. Your selection is remembered for the next drive.
+
+**Several profiles on one drive:** In the last step, turn on “Ask on the new PC which profile to set up” and save at least two
+profiles, for example Office and Gaming. The new PC asks at the first sign-in, right after Windows is installed.
+After that, everything runs on its own. Without this option nothing changes.
 
 **USB drive from an ISO (recommended):** Choose an original ISO or download one from Microsoft inside the program, choose the drive, done.
 You do not need extra tools such as Rufus. The drive is completely erased, and you are asked to confirm first.
@@ -113,6 +117,7 @@ Exit codes: `0` success, `1` aborted, `2` some actions failed.
 
 - On an existing PC, a restore point is created first. If that fails, nothing is changed.
 - Every old value is saved before it is changed and can be restored.
+- At startup, ZeroTouchWin asks GitHub for the latest version number and only shows a note. This can be turned off in the window.
 - No third-party scripts are downloaded. Only these come from the internet: the selected programs (winget), NVIDIA App and
   AMD Software with a verified signature of the manufacturer, and drivers, `oscdimg` and, for the download window, the browser
   component WebView2, all three from Microsoft and with a verified checksum.

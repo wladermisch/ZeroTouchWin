@@ -118,6 +118,15 @@
           </StackPanel>
 
           <StackPanel Name="Page6" Visibility="Collapsed">
+            <CheckBox Name="ProfileCheck" ToolTip="@tip.profileCheck" Content="@wizard.profileCheck" Margin="0,0,0,12"/>
+            <StackPanel Name="ProfileArea" Margin="26,0,0,14" Visibility="Collapsed">
+              <TextBlock Text="@wizard.profileHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,10"/>
+              <StackPanel Name="ProfileList"/>
+              <DockPanel Margin="0,4,0,0">
+                <Button Name="ProfileButton" ToolTip="@tip.profileAdd" DockPanel.Dock="Right" Content="@wizard.profileAdd" Margin="8,0,0,0"/>
+                <TextBox Name="ProfileBox" ToolTip="@tip.profileName" MaxLength="40" Padding="6" AutomationProperties.Name="@tip.profileName"/>
+              </DockPanel>
+            </StackPanel>
             <TextBlock Name="SummaryText" TextWrapping="Wrap" LineHeight="24"/>
           </StackPanel>
         </Grid>

@@ -5,7 +5,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand (0.6):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.8):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
@@ -20,6 +20,10 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 Der Assistent führt in sechs Schritten durch Medium, Aufräumprofil (Minimal, Empfohlen oder Gründlich), Windows, Benutzerkonto,
 Programme und Zusammenfassung. Die ISO wird im Hintergrund geladen und geprüft, während du schon alles auswählst.
 Vom eigenen PC wird dabei nichts übernommen, außer du wählst seine Treiber aus. Die Auswahl wird für den nächsten Stick gemerkt.
+
+**Mehrere Profile auf einem Stick:** Im letzten Schritt „Am neuen PC fragen, welches Profil eingerichtet wird“ anhaken und
+mindestens zwei Profile speichern, etwa Büro und Gaming. Der neue PC fragt bei der ersten Anmeldung, direkt nach der Installation.
+Danach läuft alles allein durch. Ohne diese Option bleibt der Ablauf unverändert.
 
 **Stick aus ISO (empfohlen):** Original-ISO wählen oder im Programm bei Microsoft herunterladen, Stick wählen, fertig.
 Zusätzliche Programme wie Rufus sind nicht nötig. Der Stick wird komplett gelöscht, vorher kommt eine Rückfrage.
@@ -116,6 +120,7 @@ Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgesc
 
 - Vor dem Lauf auf einem bestehenden PC entsteht ein Wiederherstellungspunkt. Klappt das nicht, wird nichts verändert.
 - Jeder alte Wert wird vor der Änderung gespeichert und lässt sich zurücksetzen.
+- Beim Start fragt ZeroTouchWin bei GitHub nach der neuesten Versionsnummer und zeigt nur einen Hinweis. Das lässt sich im Fenster abschalten.
 - Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget), NVIDIA App und AMD Software
   mit geprüfter Signatur des Herstellers sowie Treiber, `oscdimg` und für das Downloadfenster der Browserbaustein WebView2,
   alle drei von Microsoft und mit geprüfter Prüfsumme.

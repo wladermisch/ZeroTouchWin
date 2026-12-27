@@ -4,6 +4,21 @@ function Get-ZtDefaultDrivers {
     return @{ Hardware = @(Get-ZtHardware | Where-Object { -not $_.optional } | ForEach-Object { $_.id }); Ids = @(); Folders = @(); ThisPc = $false }
 }
 
+# Gespeicherte Auswahl wieder einlesen. Übernommen wird nur, was es noch gibt.
+function ConvertTo-ZtDriverChoice {
+    param($Saved)
+    $default = Get-ZtDefaultDrivers
+    if (-not $Saved) { return $default }
+    $all = @(Get-ZtHardware | ForEach-Object { $_.id })
+    $hardware = @($all | Where-Object { @($Saved.hardware) -contains $_ })
+    # Gruppen, die erst eine neuere Version mitbringt, kannte die alte Auswahl noch nicht.
+    if ($Saved.known) { $hardware += @($default.Hardware | Where-Object { @($Saved.known) -notcontains $_ }) }
+    return @{
+        Hardware = $hardware; Ids = @(Get-ZtHardwareIds (@($Saved.ids) -join ' ')); ThisPc = $Saved.thisPc -eq $true
+        Folders = @(@($Saved.folders) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) })
+    }
+}
+
 function Get-ZtDriverSummary {
     param([hashtable]$Drivers)
     $parts = @()
