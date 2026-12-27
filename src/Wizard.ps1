@@ -5,9 +5,11 @@ function Initialize-ZtWizard {
     $wiz = $script:ZtWiz
     $script:ZtWizPage = 1
     $script:ZtWizResult = $null
+    # Status: none, downloading, running, ok, unknown, accepted
     $script:ZtWizCheck = @{ Job = $null; Status = 'none'; Text = '' }
+    $script:ZtStickScan = $null
     $actions = Get-ZtActions
-    $wiz.Checks = Add-ZtActionList -Panel $wiz.SettingsList -Actions @($actions | Where-Object { $_.id -notlike 'prog-*' }) -OnClick { $script:ZtWiz.PresetHint.Text = (Get-ZtText 'preset.custom') }
+    $wiz.Checks = Add-ZtActionList -Panel $wiz.SettingsList -Actions @($actions | Where-Object { $_.id -notlike 'prog-*' }) -OnClick { Update-ZtWizardProfile (Get-ZtText 'preset.custom') }
     $programs = Add-ZtActionList -Panel $wiz.ProgramList -Actions @($actions | Where-Object { $_.id -like 'prog-*' })
     foreach ($key in $programs.Keys) { $wiz.Checks[$key] = $programs[$key] }
 
@@ -38,14 +40,23 @@ function Initialize-ZtWizard {
     })
     $wiz.DownloadButton.Add_Click({
         try {
-            $file = Show-ZtDownload -Owner $script:ZtWiz.Window
-            if ($file) { Set-ZtWizardIso $file }
+            Show-ZtDownload -Owner $script:ZtWiz.Window
+            Set-ZtWizardDownload
         }
         catch { $script:ZtWiz.ErrorText.Text = $_.Exception.Message }
     })
+    # Download, Prüfsumme und Sticksuche laufen im Hintergrund, hier kommen ihre Ergebnisse an.
     $script:ZtWizTimer = New-Object Windows.Threading.DispatcherTimer
     $script:ZtWizTimer.Interval = [TimeSpan]::FromMilliseconds(250)
-    $script:ZtWizTimer.Add_Tick({ Update-ZtWizardCheck })
+    $script:ZtWizTimer.Add_Tick({ Update-ZtWizardDownload; Update-ZtWizardCheck; Receive-ZtStickScan })
+    $wiz.Window.Add_Loaded({ $script:ZtWizTimer.Start() })
+    $wiz.Window.Add_Closing({
+        param($sender, $eventArgs)
+        if (-not (Test-ZtDownloadActive)) { return }
+        if (Confirm-ZtDownloadCancel $script:ZtWiz.Window) { Stop-ZtDownload; return }
+        $eventArgs.Cancel = $true
+        $script:ZtWizResult = $null
+    })
     $wiz.Window.Add_Closed({ $script:ZtWizTimer.Stop(); Stop-ZtIsoHash $script:ZtWizCheck.Job })
     $wiz.LoadButton.Add_Click({
         $settings = Open-ZtSettingsDialog $script:ZtWiz.Window
@@ -60,9 +71,9 @@ function Initialize-ZtWizard {
             $script:ZtWiz.Window.Close()
         }
     })
-    $wiz.RecommendedButton.Add_Click({ Select-ZtWizardPreset 'empfohlen' })
-    $wiz.MinimalButton.Add_Click({ Select-ZtWizardPreset 'minimal' })
-    $wiz.ThoroughButton.Add_Click({ Select-ZtWizardPreset 'gruendlich' })
+    $wiz.MinimalRadio.Add_Click({ Select-ZtWizardPreset 'minimal' })
+    $wiz.RecommendedRadio.Add_Click({ Select-ZtWizardPreset 'empfohlen' })
+    $wiz.ThoroughRadio.Add_Click({ Select-ZtWizardPreset 'gruendlich' })
     $wiz.BackButton.Add_Click({ Set-ZtWizardPage ($script:ZtWizPage - 1) })
     $wiz.NextButton.Add_Click({ Step-ZtWizard })
     Initialize-ZtSearch -Box $wiz.SearchBox -Panel $wiz.SettingsList
@@ -89,12 +100,41 @@ function Update-ZtWizardMedium {
     if ($stick) { Update-ZtStickList }
 }
 
-# Nichts ist vorausgewählt: Welcher Stick gelöscht wird, soll eine bewusste Entscheidung sein.
+# Windows braucht für die Laufwerksabfrage manchmal mehrere Sekunden, deshalb läuft sie nebenher.
 function Update-ZtStickList {
+    if ($script:ZtStickScan) { return }
+    $script:ZtWiz.StickHint.Text = Get-ZtText 'wizard.stickSearch'
+    $script:ZtStickScan = Start-ZtStickScan
+}
+
+function Start-ZtStickScan {
+    $ps = [powershell]::Create()
+    $null = $ps.AddScript({
+        param($file)
+        $ErrorActionPreference = 'Stop'
+        . $file
+        Get-ZtSticks
+    }.ToString()).AddArgument((Join-Path $script:ZtRoot 'src/Stick.ps1'))
+    return @{ Ps = $ps; Async = $ps.BeginInvoke() }
+}
+
+function Receive-ZtStickScan {
+    $scan = $script:ZtStickScan
+    if (-not $scan -or -not $scan.Async.IsCompleted) { return }
+    $script:ZtStickScan = $null
+    try { Set-ZtStickList @($scan.Ps.EndInvoke($scan.Async)) }
+    catch { $script:ZtWiz.StickHint.Text = Get-ZtText 'wizard.drivesFailed' $_.Exception.Message }
+    finally { $scan.Ps.Dispose() }
+}
+
+# Nichts ist vorausgewählt: Welcher Stick gelöscht wird, soll eine bewusste Entscheidung sein.
+function Set-ZtStickList {
+    param($Sticks)
     $wiz = $script:ZtWiz
+    $chosen = if ($wiz.StickBox.SelectedItem) { $wiz.StickBox.SelectedItem.Tag }
     $wiz.StickBox.Items.Clear()
-    try { foreach ($stick in Get-ZtSticks) { Add-ZtComboItem -Box $wiz.StickBox -Text $stick.Title -Tag $stick.Key } }
-    catch { $wiz.StickHint.Text = (Get-ZtText 'wizard.drivesFailed' $_.Exception.Message); return }
+    foreach ($stick in $Sticks) { Add-ZtComboItem -Box $wiz.StickBox -Text $stick.Title -Tag $stick.Key }
+    foreach ($item in $wiz.StickBox.Items) { if ($chosen -and $item.Tag -eq $chosen) { $wiz.StickBox.SelectedItem = $item } }
     $wiz.StickHint.Text = if ($wiz.StickBox.Items.Count) { (Get-ZtText 'wizard.stickHint') }
     else { (Get-ZtText 'wizard.stickNone') }
 }
@@ -108,7 +148,32 @@ function Update-ZtDrives {
     else { (Get-ZtText 'wizard.driveNone') }
 }
 
-# --- Echtheit der ISO -------------------------------------------------------
+# --- ISO laden und prüfen, beides im Hintergrund ------------------------------
+
+function Set-ZtWizardDownload {
+    if (Test-ZtDownloadActive) {
+        Stop-ZtIsoHash $script:ZtWizCheck.Job
+        $script:ZtWizCheck = @{ Job = $null; Status = 'downloading'; Text = '' }
+        $script:ZtWiz.ErrorText.Text = ''
+    }
+    Update-ZtWizardDownload
+}
+
+function Update-ZtWizardDownload {
+    $wiz = $script:ZtWiz
+    if ($script:ZtWizCheck.Status -ne 'downloading') { return }
+    if (Test-ZtDownloadActive) { $wiz.IsoBox.Text = $script:ZtDlState.Path }
+    elseif ($script:ZtDlState.Result) { Set-ZtWizardIso $script:ZtDlState.Result; return }
+    # Bei offenem Downloadfenster sieht man den Fehler dort und kann neu beginnen.
+    elseif (-not $script:ZtDl.Window.IsVisible) {
+        $script:ZtWizCheck.Status = 'none'
+        $wiz.IsoBox.Text = ''
+        $wiz.CheckText.Text = if ($script:ZtDlState.Error) { $script:ZtDlState.Error } else { Get-ZtText 'wizard.isoHint' }
+        Set-ZtTextColor $wiz.CheckText $(if ($script:ZtDlState.Error) { 'Error' } else { 'Muted' })
+        Stop-ZtDownload
+    }
+    Update-ZtWizardStatus
+}
 
 function Set-ZtWizardIso {
     param([string]$Path)
@@ -116,22 +181,14 @@ function Set-ZtWizardIso {
     $script:ZtWiz.IsoBox.Text = $Path
     $script:ZtWiz.ErrorText.Text = ''
     $script:ZtWizCheck = @{ Job = (Start-ZtIsoHash $Path); Status = 'running'; Text = '' }
-    $script:ZtWiz.CheckProgress.Visibility = 'Visible'
-    $script:ZtWizTimer.Start()
-    Update-ZtWizardCheck
+    Update-ZtWizardStatus
 }
 
 function Update-ZtWizardCheck {
     $wiz = $script:ZtWiz
     $check = $script:ZtWizCheck
-    Set-ZtTextColor $wiz.CheckText 'Muted'
-    if (-not $check.Job.Done) {
-        $wiz.CheckProgress.Value = $check.Job.Percent
-        $wiz.CheckText.Text = (Get-ZtText 'check.running' $check.Job.Percent)
-        return
-    }
-    $script:ZtWizTimer.Stop()
-    $wiz.CheckProgress.Visibility = 'Collapsed'
+    if ($check.Status -ne 'running' -or -not $check.Job) { return }
+    if (-not $check.Job.Done) { Update-ZtWizardStatus; return }
     $known = if ($check.Job.Hash) { Find-ZtKnownIso $check.Job.Hash }
     if ($known) {
         $check.Status = 'ok'
@@ -149,6 +206,36 @@ function Update-ZtWizardCheck {
     }
     Write-Zt "ISO $($wiz.IsoBox.Text): $($check.Text), SHA256 $($check.Job.Hash) $($check.Job.Error)"
     Stop-ZtIsoHash $check.Job
+    Update-ZtWizardStatus
+}
+
+# Schritt 1 zeigt den Stand unter der ISO, alle anderen Schritte zeigen ihn über den Knöpfen.
+function Update-ZtWizardStatus {
+    $wiz = $script:ZtWiz
+    $check = $script:ZtWizCheck
+    $usb = [bool]$wiz.UsbRadio.IsChecked
+    $loading = $check.Status -eq 'downloading'
+    $busy = $loading -or $check.Status -eq 'running'
+    $wiz.IsoButton.IsEnabled = -not $loading
+    $wiz.DownloadButton.Content = if ($loading) { Get-ZtText 'wizard.downloadShow' } else { Get-ZtText 'wizard.isoDownload' }
+    $wiz.CheckProgress.Visibility = if ($busy) { 'Visible' } else { 'Collapsed' }
+    $wiz.StatusProgress.Visibility = $wiz.CheckProgress.Visibility
+    if ($busy) {
+        $percent = if ($loading) { $script:ZtDl.Progress.Value } else { $check.Job.Percent }
+        $text = if ($loading) { $script:ZtDl.StatusText.Text } else { Get-ZtText 'check.running' $percent }
+        $next = if ($loading -and [string]$script:ZtDl.ResumeButton.Visibility -eq 'Visible') { Get-ZtText 'wizard.resume' }
+        elseif ($script:ZtWizPage -eq 6) { Get-ZtText 'wizard.almost' }
+        else { Get-ZtText 'wizard.goOn' }
+        $wiz.CheckProgress.Value = $percent; $wiz.StatusProgress.Value = $percent
+        $wiz.CheckText.Text = "$text`n$next"; $wiz.StatusText.Text = "$text`n$next"
+        Set-ZtTextColor $wiz.CheckText 'Muted'; Set-ZtTextColor $wiz.StatusText 'Muted'
+    }
+    elseif ($check.Status -eq 'ok') { $wiz.StatusText.Text = "✓ $($check.Text)"; Set-ZtTextColor $wiz.StatusText 'Ok' }
+    else { $wiz.StatusText.Text = "⚠ ISO: $($check.Text)"; Set-ZtTextColor $wiz.StatusText 'Error' }
+    $wiz.StatusPanel.Visibility = if ($script:ZtWizPage -gt 1 -and -not $usb -and $check.Status -ne 'none') { 'Visible' } else { 'Collapsed' }
+    # Nur das Erstellen selbst wartet auf die ISO.
+    $wiz.NextButton.IsEnabled = $usb -or -not $busy -or $script:ZtWizPage -lt 6
+    if ($script:ZtWizPage -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
 }
 
 function Confirm-ZtUnknownIso {
@@ -164,7 +251,7 @@ function Set-ZtWizardSettings {
     foreach ($pair in @($wiz.EditionBox, $Settings.Edition), @($wiz.RegionBox, $Settings.Region)) {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
     }
-    $wiz.PresetHint.Text = (Get-ZtText 'preset.file')
+    Update-ZtWizardProfile (Get-ZtText 'preset.file')
 }
 
 function Select-ZtWizardPreset {
@@ -173,7 +260,23 @@ function Select-ZtWizardPreset {
     foreach ($key in $script:ZtWiz.Checks.Keys) {
         if ($key -notlike 'prog-*') { $script:ZtWiz.Checks[$key].IsChecked = ($preset.actions -contains $key) }
     }
-    $script:ZtWiz.PresetHint.Text = "$($preset.title): $($preset.description)"
+    Update-ZtWizardProfile
+}
+
+function Get-ZtWizardProfile {
+    $ids = @(Get-ZtWizardSelection | Where-Object { $_ -notlike 'prog-*' }) -join ','
+    return Get-ZtPresets | Where-Object { (@($_.actions | Sort-Object) -join ',') -eq $ids } | Select-Object -First 1
+}
+
+# Markiert das Profil, das genau zur Auswahl passt. Sonst ist keines markiert und $Other erklärt, woher sie kommt.
+function Update-ZtWizardProfile {
+    param([string]$Other)
+    $wiz = $script:ZtWiz
+    $preset = Get-ZtWizardProfile
+    $wiz.MinimalRadio.IsChecked = $preset.id -eq 'minimal'
+    $wiz.RecommendedRadio.IsChecked = $preset.id -eq 'empfohlen'
+    $wiz.ThoroughRadio.IsChecked = $preset.id -eq 'gruendlich'
+    $wiz.PresetHint.Text = if ($preset) { $preset.description } else { $Other }
 }
 
 function Set-ZtWizardPage {
@@ -191,12 +294,13 @@ function Set-ZtWizardPage {
     $wiz.NextButton.Content = if ($Page -lt 6) { (Get-ZtText 'wizard.next') } elseif ($usb) { (Get-ZtText 'wizard.doUsb') } elseif ($wiz.StickRadio.IsChecked) { (Get-ZtText 'wizard.doStick') } else { (Get-ZtText 'wizard.doIso') }
     $wiz.ProgramHint.Text = if ($wiz.AskRadio.IsChecked) { (Get-ZtText 'wizard.programsAsk') }
     else { (Get-ZtText 'wizard.programsAuto') }
-    if ($Page -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
     # Erst leeren, damit die verlassene Liste wieder vollständig ist.
     $wiz.SearchBox.Text = ''
-    $wiz.SearchPanel.Visibility = if ($Page -in 4, 5) { 'Visible' } else { 'Collapsed' }
+    $wiz.SearchPanel.Visibility = if ($Page -in 2, 5) { 'Visible' } else { 'Collapsed' }
+    $wiz.ProfilePanel.Visibility = if ($Page -eq 2) { 'Visible' } else { 'Collapsed' }
     $wiz.SearchBox.Tag = if ($Page -eq 5) { $wiz.ProgramList } else { $wiz.SettingsList }
     $wiz.PageScroll.ScrollToTop()
+    Update-ZtWizardStatus
 }
 
 function Get-ZtWizardSetup {
@@ -219,20 +323,31 @@ function Get-ZtWizardSummary {
     $wiz = $script:ZtWiz
     $setup = Get-ZtWizardSetup
     $ids = Get-ZtWizardSelection
+    $preset = Get-ZtWizardProfile
+    $checked = if ($script:ZtWizCheck.Text) { $script:ZtWizCheck.Text } else { Get-ZtText 'check.pending' }
     $programs = @(Get-ZtActions | Where-Object { $_.id -like 'prog-*' -and $ids -contains $_.id } | ForEach-Object { $_.title })
     $lines = @(
-        $(if ($wiz.UsbRadio.IsChecked) { (Get-ZtText 'summary.usb' $wiz.DriveBox.SelectedItem.Content) } else { (Get-ZtText 'summary.iso' $wiz.IsoBox.Text $script:ZtWizCheck.Text) })
+        $(if ($wiz.UsbRadio.IsChecked) { (Get-ZtText 'summary.usb' $wiz.DriveBox.SelectedItem.Content) } else { (Get-ZtText 'summary.iso' $wiz.IsoBox.Text $checked) })
         $(if ($wiz.StickRadio.IsChecked) { (Get-ZtText 'summary.stick' $wiz.StickBox.SelectedItem.Content) })
         (Get-ZtText 'summary.windows' $wiz.EditionBox.SelectedItem.Content $wiz.RegionBox.SelectedItem.Content)
         $(if ($setup.Computer) { (Get-ZtText 'summary.computer' $setup.Computer) } else { (Get-ZtText 'summary.computerRandom') })
         $(if ($setup.AskUser) { (Get-ZtText 'summary.accountAsk') } else { (Get-ZtText 'summary.account' $setup.User) })
         (Get-ZtText 'summary.drivers' (Get-ZtDriverSummary $script:ZtWizDrivers))
+        (Get-ZtText 'summary.profile' $(if ($preset) { $preset.title } else { Get-ZtText 'preset.custom' }))
         (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
         $(if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') })
         ''
         (Get-ZtText 'summary.note')
     )
     return @($lines | Where-Object { $null -ne $_ }) -join "`n"
+}
+
+# Solange Download oder Prüfung laufen, geht es weiter. Eine unbestätigte ISO braucht eine Zustimmung.
+function Assert-ZtWizardIso {
+    if (-not $script:ZtWiz.IsoBox.Text) { throw (Get-ZtText 'wizard.needIso') }
+    if ($script:ZtWizCheck.Status -ne 'unknown') { return }
+    if (-not (Confirm-ZtUnknownIso)) { throw (Get-ZtText 'wizard.needOriginal') }
+    $script:ZtWizCheck.Status = 'accepted'
 }
 
 # Prüft nur, was auf der aktuellen Seite steht, damit der Hinweis an der richtigen Stelle erscheint.
@@ -242,21 +357,19 @@ function Test-ZtWizardPage {
         1 {
             if ($wiz.UsbRadio.IsChecked -and -not $wiz.DriveBox.SelectedItem) { throw (Get-ZtText 'wizard.needDrive') }
             if ($wiz.UsbRadio.IsChecked) { return }
-            if (-not $wiz.IsoBox.Text) { throw (Get-ZtText 'wizard.needIso') }
-            switch ($script:ZtWizCheck.Status) {
-                'running' { throw (Get-ZtText 'wizard.checking') }
-                'unknown' {
-                    if (-not (Confirm-ZtUnknownIso)) { throw (Get-ZtText 'wizard.needOriginal') }
-                    $script:ZtWizCheck.Status = 'accepted'
-                }
-            }
+            Assert-ZtWizardIso
             if ($wiz.StickRadio.IsChecked -and -not $wiz.StickBox.SelectedItem) { throw (Get-ZtText 'wizard.needStick') }
         }
-        2 { Assert-ZtComputerName $wiz.ComputerBox.Text.Trim() }
-        3 {
+        3 { Assert-ZtComputerName $wiz.ComputerBox.Text.Trim() }
+        4 {
             $setup = Get-ZtWizardSetup
             if (-not $setup.AskUser -and $setup.User -eq $script:ZtSetupAccount) { throw (Get-ZtText 'wizard.nameReserved' $script:ZtSetupAccount) }
             Assert-ZtSetup $setup
+        }
+        6 {
+            if ($wiz.UsbRadio.IsChecked) { return }
+            if ($script:ZtWizCheck.Status -in 'downloading', 'running') { throw (Get-ZtText 'wizard.checking') }
+            Assert-ZtWizardIso
         }
     }
 }
@@ -270,7 +383,12 @@ function Confirm-ZtErase {
 function Step-ZtWizard {
     $wiz = $script:ZtWiz
     try { Test-ZtWizardPage }
-    catch { $wiz.ErrorText.Text = $_.Exception.Message; return }
+    catch {
+        # Eine andere ISO wählt man in Schritt 1.
+        if ($script:ZtWizPage -eq 6 -and $script:ZtWizCheck.Status -in 'none', 'unknown') { Set-ZtWizardPage 1 }
+        $wiz.ErrorText.Text = $_.Exception.Message
+        return
+    }
     if ($script:ZtWizPage -lt 6) { Set-ZtWizardPage ($script:ZtWizPage + 1); return }
 
     $media = @{ Setup = Get-ZtWizardSetup; OutputIso = ''; Drivers = $script:ZtWizDrivers }
@@ -304,7 +422,7 @@ function Step-ZtWizard {
 function Export-ZtWizardChoices {
     $setup = Get-ZtWizardSetup
     $json = [pscustomobject]@{
-        askUser = $setup.AskUser; user = $script:ZtWiz.UserBox.Text.Trim(); computer = $setup.Computer
+        version = 2; askUser = $setup.AskUser; user = $script:ZtWiz.UserBox.Text.Trim(); computer = $setup.Computer
         edition = $setup.Edition; region = $setup.Region; actions = @(Get-ZtWizardSelection)
     } | ConvertTo-Json
     [IO.File]::WriteAllText((Join-Path $script:ZtDataDir 'assistent.json'), $json, (New-Object Text.UTF8Encoding $false))
@@ -324,5 +442,7 @@ function Import-ZtWizardChoices {
         foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
     }
     foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
-    $wiz.PresetHint.Text = (Get-ZtText 'preset.last')
+    # Bis 0.6.0 waren NVIDIA App und AMD Software nicht in jedem Profil. Einmal nachtragen, danach zählt die eigene Wahl.
+    if ([int]$saved.version -lt 2) { foreach ($key in 'driver-nvidia', 'driver-amd') { $wiz.Checks[$key].IsChecked = $true } }
+    Update-ZtWizardProfile (Get-ZtText 'preset.last')
 }

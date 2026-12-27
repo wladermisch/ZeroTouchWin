@@ -19,7 +19,9 @@
         "ui-dunkel",
         "ui-einrastfunktion",
         "ui-spotlight",
-        "sys-spielmodus"
+        "sys-spielmodus",
+        "driver-nvidia",
+        "driver-amd"
       ]
     },
     {

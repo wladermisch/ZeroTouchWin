@@ -17,7 +17,8 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 
 ## Automatische Installation
 
-Der Assistent führt in sechs Schritten durch Medium, Windows, Benutzerkonto, Einstellungen und Programme.
+Der Assistent führt in sechs Schritten durch Medium, Aufräumprofil (Minimal, Empfohlen oder Gründlich), Windows, Benutzerkonto,
+Programme und Zusammenfassung. Die ISO wird im Hintergrund geladen und geprüft, während du schon alles auswählst.
 Vom eigenen PC wird dabei nichts übernommen, außer du wählst seine Treiber aus. Die Auswahl wird für den nächsten Stick gemerkt.
 
 **Stick aus ISO (empfohlen):** Original-ISO wählen oder im Programm bei Microsoft herunterladen, Stick wählen, fertig.
@@ -84,7 +85,7 @@ Jede Option erklärt sich, wenn der Mauszeiger darauf steht. Das Suchfeld über 
 
 | Profil | Inhalt |
 |---|---|
-| Minimal | Nur Dinge, die sich auch in den Windows-Einstellungen von Hand anpassen lassen |
+| Minimal | Nur Dinge, die sich auch in den Windows-Einstellungen von Hand anpassen lassen, dazu NVIDIA App oder AMD Software bei passender Hardware |
 | Empfohlen | Zusätzlich Bing- und Store-Vorschläge aus, weniger Hintergrunddienste, weitere überflüssige Apps weg |
 | Gründlich | Zusätzlich OneDrive entfernen, Ruhezustand aus, versteckte Dateien anzeigen, Hersteller-Software aus dem BIOS blockieren |
 

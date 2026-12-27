@@ -406,6 +406,35 @@ function Get-ZtIsoArguments {
     return "-m -o -u2 -udfver102 -bootdata:$boot -lZEROTOUCHWIN `"$Folder`" `"$Output`""
 }
 
+function Get-ZtUsedSpace {
+    param([string]$Drive)
+    $info = New-Object IO.DriveInfo $Drive
+    return [double]($info.TotalSize - $info.TotalFreeSpace)
+}
+
+# Startet ein Programm unsichtbar. Den Fortschritt zeigt der belegte Platz auf dem Ziellaufwerk,
+# -Used ist der Stand vorher. $From und $Span legen fest, welchen Teil des Balkens dieser Schritt füllt.
+function Invoke-ZtCopy {
+    param([string]$File, [string]$Arguments, [string]$Drive, [double]$Used, [double]$Total, [int]$From = 10, [int]$Span = 85, [switch]$Iso)
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    $null = $process.Handle
+    $last = -10
+    while (-not $process.WaitForExit(1000)) {
+        if ($script:ZtSync -and $script:ZtSync.Cancel) {
+            try { $process.Kill(); $process.WaitForExit() } catch { Write-Zt $_.Exception.Message -Level warn }
+            if ($Iso) { throw (Get-ZtText 'iso.cancelled') }
+            throw (Get-ZtText 'stick.cancelledPartial')
+        }
+        $percent = [math]::Max(0, [math]::Min(99, [int](100 * ((Get-ZtUsedSpace $Drive) - $Used) / $Total)))
+        if ($percent -ge $last + 5) {
+            $last = $percent
+            $text = if ($Iso) { Get-ZtText 'iso.progress' $percent } else { Get-ZtText 'stick.progress' $percent }
+            Write-Zt $text -Percent ($From + [int]($Span * $percent / 100))
+        }
+    }
+    return $process.ExitCode
+}
+
 function Mount-ZtIso {
     param([string]$Path)
     $disk = Mount-DiskImage -ImagePath $Path -PassThru -ErrorAction Stop
@@ -441,19 +470,21 @@ function New-ZtIso {
         Write-Zt (Get-ZtText 'iso.copy') -Percent 15
         $null = New-Item -ItemType Directory -Force -Path $work
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
-        $null = & "$env:SystemRoot\System32\robocopy.exe" "${letter}:\." $work /E /A-:R /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
-        if ($LASTEXITCODE -ge 8) { throw (Get-ZtText 'iso.copyFailed' $LASTEXITCODE) }
+        $drive = [IO.Path]::GetPathRoot($work)
+        $code = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\robocopy.exe" -Arguments "`"${letter}:\.`" `"$work`" /E /A-:R /R:1 /W:1 /NFL /NDL /NJH /NJS /NP" -Drive $drive -Used (Get-ZtUsedSpace $drive) -Total $size -From 15 -Span 40
+        if ($code -ge 8) { throw (Get-ZtText 'iso.copyFailed' $code) }
         if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'iso.cancelled') }
 
         Add-ZtToMedia -Path $work -Setup $Setup -ActionIds $ActionIds -DriverFolder $folder
         Write-Zt (Get-ZtText 'iso.build') -Percent 60
-        $process = Start-Process -FilePath $tool -ArgumentList (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -WindowStyle Hidden -PassThru
-        $null = $process.Handle
-        $process.WaitForExit()
-        if ($process.ExitCode -ne 0) {
-            Remove-Item -LiteralPath $Output -Force -ErrorAction SilentlyContinue
-            throw (Get-ZtText 'iso.toolError' $process.ExitCode)
+        $drive = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($Output))
+        $built = $false
+        try {
+            $code = Invoke-ZtCopy -Iso -File $tool -Arguments (Get-ZtIsoArguments -Folder $work -Output $Output -Architecture $media.Architecture) -Drive $drive -Used (Get-ZtUsedSpace $drive) -Total $size -From 60 -Span 38
+            if ($code -ne 0) { throw (Get-ZtText 'iso.toolError' $code) }
+            $built = $true
         }
+        finally { if (-not $built) { Remove-Item -LiteralPath $Output -Force -ErrorAction SilentlyContinue } }
         Write-Zt (Get-ZtText 'iso.done' $Output) -Level ok -Percent 100
     }
     finally {

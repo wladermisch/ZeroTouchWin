@@ -17,7 +17,8 @@ On an existing PC, or automatically right after installing Windows.
 
 ## Automatic installation
 
-The wizard has six steps: medium, Windows, user account, settings, programs and summary.
+The wizard has six steps: medium, cleanup profile (Minimal, Recommended or Thorough), Windows, user account, programs and summary.
+The ISO is downloaded and checked in the background while you make your choices.
 Nothing is copied from your own PC unless you select its drivers. Your selection is remembered for the next drive.
 
 **USB drive from an ISO (recommended):** Choose an original ISO or download one from Microsoft inside the program, choose the drive, done.
@@ -82,7 +83,7 @@ Hover over any option for an explanation. The search box above the list filters 
 
 | Profile | Contents |
 |---|---|
-| Minimal | Only things you could also adjust by hand in Windows Settings |
+| Minimal | Only things you could also adjust by hand in Windows Settings, plus NVIDIA App or AMD Software on matching hardware |
 | Recommended | Also turns off Bing and Store suggestions, reduces background services, removes more unneeded apps |
 | Thorough | Also removes OneDrive, turns off hibernation, shows hidden files, blocks vendor software from the BIOS |
 

@@ -33,27 +33,6 @@ function Get-ZtStick {
     return $stick[0]
 }
 
-# Startet ein Programm unsichtbar und zeigt den Fortschritt am belegten Platz des Sticks.
-function Invoke-ZtStickCopy {
-    param([string]$File, [string]$Arguments, [string]$Drive, [double]$Total)
-    $process = Start-Process -FilePath $File -ArgumentList $Arguments -WindowStyle Hidden -PassThru
-    $null = $process.Handle
-    $last = -10
-    while (-not $process.WaitForExit(1000)) {
-        if ($script:ZtSync -and $script:ZtSync.Cancel) {
-            try { $process.Kill() } catch { Write-Zt $_.Exception.Message -Level warn }
-            throw (Get-ZtText 'stick.cancelledPartial')
-        }
-        $info = New-Object IO.DriveInfo $Drive
-        $percent = [math]::Min(99, [int](100 * ($info.TotalSize - $info.TotalFreeSpace) / $Total))
-        if ($percent -ge $last + 5) {
-            $last = $percent
-            Write-Zt (Get-ZtText 'stick.progress' $percent) -Percent (10 + [int](0.85 * $percent))
-        }
-    }
-    return $process.ExitCode
-}
-
 # Löscht den Stick und legt eine FAT32-Partition an. Gibt den Laufwerksbuchstaben zurück.
 function Initialize-ZtStick {
     param([int]$Number)
@@ -116,11 +95,11 @@ function New-ZtStick {
         # /A-:R entfernt den Schreibschutz, den alle Dateien von einer ISO haben.
         $arguments = "`"$from\.`" `"$to\.`" /E /A-:R /R:2 /W:2 /NFL /NDL /NJH /NJS /NP"
         if ($wim) { $arguments += " /XF `"$($wim.FullName)`"" }
-        $code = Invoke-ZtStickCopy -File "$env:SystemRoot\System32\robocopy.exe" -Arguments $arguments -Drive "$to\" -Total $size
+        $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\robocopy.exe" -Arguments $arguments -Drive "$to\" -Used 0 -Total $size
         if ($code -ge 8) { throw (Get-ZtText 'stick.copyFailed' $code) }
         if ($wim) {
             $arguments = "/English /Split-Image /ImageFile:`"$($wim.FullName)`" /SWMFile:`"$to\sources\install.swm`" /FileSize:$($script:ZtSplitMB) /CheckIntegrity"
-            $code = Invoke-ZtStickCopy -File "$env:SystemRoot\System32\dism.exe" -Arguments $arguments -Drive "$to\" -Total $size
+            $code = Invoke-ZtCopy -File "$env:SystemRoot\System32\dism.exe" -Arguments $arguments -Drive "$to\" -Used 0 -Total $size
             if ($code -ne 0) { throw (Get-ZtText 'stick.dismFailed' $code) }
         }
 

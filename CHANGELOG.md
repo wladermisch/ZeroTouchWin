@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- The wizard no longer waits: the ISO is downloaded and checked in the background, USB drives are searched in the background.
+  Only the final “Create” waits until the ISO is checked
+- The profile (Minimal, Recommended, Thorough) is now step 2 of the wizard and shows which one is selected
+- NVIDIA App and AMD Software are now part of Minimal too, still only installed on matching hardware
+- Creating an ISO shows progress and can be cancelled while copying
+
 ## 0.6.0
 
 - Drivers on the drive or ISO: storage drivers so that Setup finds the drive, network drivers so that the new PC gets online.

@@ -220,6 +220,7 @@ Test-That 'Profile bauen aufeinander auf' {
     $sets = @{}; foreach ($p in Get-ZtPresets) { $sets[$p.id] = @($p.actions) }
     foreach ($id in $sets.minimal) { Assert ($sets.empfohlen -contains $id) $id }
     foreach ($id in $sets.empfohlen) { Assert ($sets.gruendlich -contains $id) $id }
+    foreach ($id in 'driver-nvidia', 'driver-amd') { Assert ($sets.minimal -contains $id) $id }
 }
 Test-That 'Profile verweisen nur auf vorhandene Aktionen' {
     foreach ($p in Get-ZtPresets) { foreach ($id in $p.actions) { Assert ($catalog.id -contains $id) "$($p.id): $id" } }
@@ -848,6 +849,28 @@ if ($onWindows -and (Test-ZtAdmin)) {
 
 if ($onWindows) {
     Write-Host 'Fenster (nur Windows)'
+    Test-That 'Kopieren meldet den Fortschritt und lässt sich abbrechen' {
+        $before = $script:ZtSync
+        try {
+            $script:ZtSync = @{ Cancel = $true; Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]' }
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $message = try { $null = Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 30 127.0.0.1' -Drive "$env:SystemDrive\" -Used 0 -Total 1GB; '' } catch { $_.Exception.Message }
+            Assert ($message -eq (Get-ZtText 'iso.cancelled') -and $watch.Elapsed.TotalSeconds -lt 10) "$message $($watch.Elapsed)"
+            $script:ZtSync.Cancel = $false
+            Assert ((Invoke-ZtCopy -Iso -File "$env:SystemRoot\System32\ping.exe" -Arguments '-n 3 127.0.0.1' -Drive "$env:SystemDrive\" -Used (Get-ZtUsedSpace "$env:SystemDrive\") -Total 1GB) -eq 0) 'Rückgabecode'
+            Assert ($script:ZtSync.Events.Count -ge 1) 'Kein Fortschritt'
+        }
+        finally { $script:ZtSync = $before }
+    }
+    Test-That 'Sticksuche läuft im Hintergrund und liefert ihr Ergebnis' {
+        Initialize-ZtWizard
+        Assert ($script:ZtStickScan -and $script:ZtWiz.StickHint.Text -eq (Get-ZtText 'wizard.stickSearch')) 'Nicht gestartet'
+        $end = (Get-Date).AddSeconds(60)
+        while ($script:ZtStickScan -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50; Receive-ZtStickScan }
+        Assert ($script:ZtWiz.StickHint.Text -in (Get-ZtText 'wizard.stickNone'), (Get-ZtText 'wizard.stickHint')) $script:ZtWiz.StickHint.Text
+    }
+    # Ab hier ohne echte Laufwerke.
+    function Start-ZtStickScan { }
     Test-That 'Fenster lädt, Profile setzen die Auswahl' {
         Initialize-ZtWindow
         foreach ($p in Get-ZtPresets) { Select-ZtPreset $p.id; Assert ((Get-ZtSelection).Count -eq @($p.actions).Count) $p.id }
@@ -921,27 +944,41 @@ if ($onWindows) {
         $wiz.IsoRadio.IsChecked = $true
         Step-ZtWizard
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Ohne ISO darf es nicht weitergehen'
-        # Falsche ISO: Warnung, Ablehnen hält an, Zustimmen geht weiter.
+        # Während der Prüfung geht es weiter, nur das Erstellen wartet.
         $fake = Join-Path $data 'falsch.iso'; 'kein Windows' | Set-Content $fake
         $script:asked = 0
         function Confirm-ZtUnknownIso { $script:asked++; return $script:asked -gt 1 }
-        $script:ZtWizCheck.Status = 'running'
-        $wiz.IsoBox.Text = $fake
-        Step-ZtWizard
-        Assert ($script:ZtWizPage -eq 1 -and $script:asked -eq 0) 'Während der Prüfung darf es nicht weitergehen'
         Set-ZtWizardIso $fake
-        while ($script:ZtWizCheck.Status -eq 'running') { Start-Sleep -Milliseconds 20; Update-ZtWizardCheck }
-        Assert ($script:ZtWizCheck.Status -eq 'unknown' -and $wiz.CheckText.Text -match 'Nicht als Original') $wiz.CheckText.Text
+        Assert ($script:ZtWizCheck.Status -eq 'running')
+        1..5 | ForEach-Object { Step-ZtWizard }
+        Assert ($script:ZtWizPage -eq 6 -and $script:asked -eq 0) 'Während der Prüfung muss es weitergehen'
+        Assert (-not $wiz.NextButton.IsEnabled -and [string]$wiz.StatusPanel.Visibility -eq 'Visible' -and $wiz.StatusText.Text) 'Erstellen muss warten'
         Step-ZtWizard
-        Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Abgelehnt'
+        Assert ($script:ZtWizPage -eq 6 -and -not $script:ZtWizResult -and $wiz.ErrorText.Text) 'Vor Ende der Prüfung erstellt'
+        # Falsche ISO: Warnung, Ablehnen führt zu Schritt 1 zurück, Zustimmen geht weiter.
+        while ($script:ZtWizCheck.Status -eq 'running') { Start-Sleep -Milliseconds 20; Update-ZtWizardCheck }
+        Assert ($script:ZtWizCheck.Status -eq 'unknown' -and $wiz.CheckText.Text -match 'Nicht als Original' -and $wiz.StatusText.Text -match 'NICHT') $wiz.CheckText.Text
+        Assert ($wiz.NextButton.IsEnabled -and $wiz.SummaryText.Text -match 'NICHT als Original') 'Zusammenfassung nicht aktualisiert'
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text -and -not $script:ZtWizResult) 'Abgelehnt'
         Step-ZtWizard
         Assert ($script:ZtWizPage -eq 2 -and $script:asked -eq 2) 'Zugestimmt'
+        # Schritt 2: Profil
+        foreach ($p in @('Minimal', 'minimal'), @('Thorough', 'gruendlich'), @('Recommended', 'empfohlen')) {
+            Select-ZtWizardPreset $p[1]
+            Assert ($wiz["$($p[0])Radio"].IsChecked -and $wiz.Checks['driver-nvidia'].IsChecked -and $wiz.Checks['driver-amd'].IsChecked) $p[1]
+        }
+        $wiz.Checks['app-bing'].IsChecked = $false; Update-ZtWizardProfile 'eigene'
+        Assert (-not $wiz.RecommendedRadio.IsChecked -and $wiz.PresetHint.Text -eq 'eigene') 'Eigene Auswahl'
+        $wiz.Checks['app-bing'].IsChecked = $true; Update-ZtWizardProfile 'eigene'
+        Assert $wiz.RecommendedRadio.IsChecked 'Profil nicht wiedererkannt'
+        Step-ZtWizard
         $wiz.ComputerBox.Text = 'falsch falsch'; Step-ZtWizard
-        Assert ($script:ZtWizPage -eq 2 -and $wiz.ErrorText.Text) 'PC-Name'
+        Assert ($script:ZtWizPage -eq 3 -and $wiz.ErrorText.Text) 'PC-Name'
         $wiz.ComputerBox.Text = ''; Step-ZtWizard
         $wiz.FixedRadio.IsChecked = $true; Step-ZtWizard
-        Assert ($script:ZtWizPage -eq 3 -and $wiz.ErrorText.Text) 'Leerer Name'
-        $wiz.AskRadio.IsChecked = $true; Step-ZtWizard; Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 4 -and $wiz.ErrorText.Text) 'Leerer Name'
+        $wiz.AskRadio.IsChecked = $true; Step-ZtWizard
         $wiz.Checks['prog-vlc'].IsChecked = $true; Step-ZtWizard
         Assert ($script:ZtWizPage -eq 6 -and $wiz.SummaryText.Text -match 'VLC' -and $wiz.SummaryText.Text -match 'gefragt') $wiz.SummaryText.Text
         Assert ((Get-ZtWizardSetup).User -eq 'ZtSetup')
@@ -949,17 +986,27 @@ if ($onWindows) {
         Export-ZtWizardChoices
         Initialize-ZtWizard
         Assert ($script:ZtWiz.Checks['prog-vlc'].IsChecked -and $script:ZtWiz.EditionBox.SelectedItem.Tag -eq 'pro' -and $script:ZtWiz.AskRadio.IsChecked) 'Auswahl nicht gemerkt'
+        # Auswahl aus 0.6.0 bekommt die Programme von NVIDIA und AMD dazu, eine neuere bleibt, wie sie ist.
+        $file = Join-Path $data 'assistent.json'
+        foreach ($case in @('', $true), @('"version": 2, ', $false)) {
+            [IO.File]::WriteAllText($file, "{ $($case[0])`"askUser`": true, `"actions`": [`"app-bing`"] }")
+            Initialize-ZtWizard
+            Assert ($script:ZtWiz.Checks['driver-amd'].IsChecked -eq $case[1] -and $script:ZtWiz.Checks['app-bing'].IsChecked) "Übernahme $($case[0])"
+        }
+        Remove-Item $file
     }
     Test-That 'Assistent: Stick wird nie ohne Auswahl und Bestätigung gelöscht' {
-        function Get-ZtSticks { [pscustomobject]@{ Number = 9; Title = 'Teststick, 16 GB'; Key = 'k9' } }
         Initialize-ZtWizard
         $wiz = $script:ZtWiz
         $wiz.StickRadio.IsChecked = $true
-        Update-ZtStickList
+        $stick = [pscustomobject]@{ Number = 9; Title = 'Teststick, 16 GB'; Key = 'k9' }
+        Set-ZtStickList @($stick)
         Assert ($wiz.StickBox.Items.Count -eq 1 -and -not $wiz.StickBox.SelectedItem) 'Darf nicht vorausgewählt sein'
         $wiz.IsoBox.Text = 'C:\x.iso'; Step-ZtWizard
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text -match 'Stick') $wiz.ErrorText.Text
         $wiz.StickBox.SelectedIndex = 0
+        Set-ZtStickList @($stick); Assert ($wiz.StickBox.SelectedItem.Tag -eq 'k9') 'Auswahl beim Aktualisieren verloren'
+        $script:ZtWizCheck.Status = 'ok'
         # Treiberfenster: Suche, eigene Hardware-ID, Übernahme in den Auftrag
         Initialize-ZtDriverWindow (Get-ZtDefaultDrivers)
         $drv = $script:ZtDrv
@@ -1009,6 +1056,59 @@ if ($onWindows) {
             $script:ZtDl.Window.Close()
             Assert ($title -and -not $script:ZtDlState.Error) $script:ZtDlState.Error
             Assert ($learned.Count -ge 30) 'Keine Prüfsummen gelesen'
+        }
+        Test-That 'Download läuft bei ausgeblendetem Fenster weiter, danach startet die Prüfung' {
+            # Kleiner Server, der die Datei über mehrere Sekunden verteilt.
+            $server = [powershell]::Create()
+            $null = $server.AddScript({
+                $listener = New-Object Net.HttpListener
+                $listener.Prefixes.Add('http://localhost:8765/'); $listener.Start()
+                try {
+                    $response = $listener.GetContext().Response
+                    $response.ContentType = 'application/octet-stream'
+                    $response.AddHeader('Content-Disposition', 'attachment; filename=test.iso')
+                    $response.ContentLength64 = 20MB
+                    $block = New-Object byte[] 1MB
+                    foreach ($i in 1..20) { $response.OutputStream.Write($block, 0, $block.Length); $response.OutputStream.Flush(); Start-Sleep -Milliseconds 300 }
+                    $response.Close()
+                }
+                finally { $listener.Stop() }
+            })
+            $async = $server.BeginInvoke()
+            $page = $script:ZtDownloadPage
+            $script:ZtDownloadPage = 'http://localhost:8765/test.iso'
+            function Test-ZtMicrosoftUrl { $true }
+            function Read-ZtSavePath { Join-Path $data 'geladen.iso' }
+            function Pump { $script:ZtWiz.Window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ContextIdle); Start-Sleep -Milliseconds 50 }
+            try {
+                Initialize-ZtWizard
+                $wiz = $script:ZtWiz
+                $wiz.IsoRadio.IsChecked = $true
+                $wiz.Window.Show()
+                # Sicherung, falls das Fenster offen bleibt.
+                $guard = New-Object Windows.Threading.DispatcherTimer
+                $guard.Interval = [TimeSpan]::FromSeconds(40)
+                $guard.Add_Tick({ param($sender) $sender.Stop(); if ($script:ZtDl) { $script:ZtDl.Window.Hide() } })
+                $guard.Start()
+                Show-ZtDownload -Owner $wiz.Window
+                $guard.Stop()
+                Assert (Test-ZtDownloadActive) "Kein Download: $($script:ZtDlState.Error)"
+                Assert (-not $script:ZtDl.Window.IsVisible) 'Fenster noch offen'
+                Set-ZtWizardDownload
+                Assert ($script:ZtWizCheck.Status -eq 'downloading' -and -not $wiz.IsoButton.IsEnabled) 'Assistent zeigt keinen Download'
+                1..5 | ForEach-Object { Step-ZtWizard }
+                Assert ($script:ZtWizPage -eq 6 -and -not $wiz.NextButton.IsEnabled) 'Weiterklicken während des Downloads'
+                $end = (Get-Date).AddSeconds(40)
+                while ($script:ZtWizCheck.Status -in 'downloading', 'running' -and (Get-Date) -lt $end) { Pump }
+                Assert ($script:ZtWizCheck.Status -eq 'unknown') "Stand: $($script:ZtWizCheck.Status) $($wiz.StatusText.Text)"
+                Assert ((Get-Item (Join-Path $data 'geladen.iso')).Length -eq 20MB -and $wiz.NextButton.IsEnabled -and $wiz.IsoButton.IsEnabled) 'Datei unvollständig'
+            }
+            finally {
+                $script:ZtDownloadPage = $page
+                Stop-ZtDownload
+                $script:ZtWiz.Window.Close()
+                $null = $server.BeginStop($null, $null)
+            }
         }
         Test-That 'Konto anlegen und Hilfskonto löschen (nur auf dem Testserver)' {
             New-ZtUserAccount -Name 'Zt Test'

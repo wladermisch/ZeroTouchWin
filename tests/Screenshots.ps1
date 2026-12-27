@@ -35,15 +35,22 @@ Set-ZtLanguage 'en'
 Initialize-ZtMessage -Text (Get-ZtText 'wizard.eraseAsk' 'SanDisk Ultra, 32 GB (E: FOTOS)') -Title (Get-ZtText 'wizard.erase') -Yes (Get-ZtText 'wizard.erase') -Danger
 Save-Window $script:ZtMsg.Window 'rueckfrage'
 $script:ZtMsg.Window.Close()
+# Ohne echte Laufwerke, sonst überschreibt die Suche den Beispielstick.
+function Start-ZtStickScan { }
 Initialize-ZtWizard
 $script:ZtWiz.StickRadio.IsChecked = $true
 Add-ZtComboItem -Box $script:ZtWiz.StickBox -Text 'SanDisk Ultra, 32 GB (E: FOTOS)' -Tag 'x'
 $script:ZtWiz.StickBox.SelectedIndex = 0
 $script:ZtWiz.IsoBox.Text = 'E:\Win11.iso'
-$script:ZtWiz.CheckText.Text = Get-ZtText 'check.warning' (Get-ZtText 'check.unknown' 'ABC')
+$script:ZtWiz.StickHint.Text = Get-ZtText 'wizard.stickHint'
+# Mitten in der Prüfung, der Zeitgeber ändert daran nichts.
+$script:ZtWizCheck = @{ Job = @{ Done = $false; Percent = 43 }; Status = 'running'; Text = '' }
 foreach ($id in 'prog-firefox', 'prog-vlc') { $script:ZtWiz.Checks[$id].IsChecked = $true }
-Set-ZtTextColor $script:ZtWiz.CheckText 'Error'
 foreach ($page in 1..6) { Set-ZtWizardPage $page; Save-Window $script:ZtWiz.Window "assistent$page" }
+$script:ZtWizCheck = @{ Job = $null; Status = 'unknown'; Text = Get-ZtText 'check.notConfirmed' }
+$script:ZtWiz.CheckText.Text = Get-ZtText 'check.warning' (Get-ZtText 'check.unknown' 'ABC')
+Set-ZtTextColor $script:ZtWiz.CheckText 'Error'
+foreach ($page in 1, 6) { Set-ZtWizardPage $page; Save-Window $script:ZtWiz.Window "assistent$page-unbestaetigt" }
 Initialize-ZtDriverWindow (Get-ZtDefaultDrivers); Save-Window $script:ZtDrv.Window 'treiber'
 Initialize-ZtWelcome -ActionIds 'ui-dunkel', 'prog-firefox', 'prog-vlc', 'prog-libreoffice', 'prog-7zip'
 Save-Window $script:ZtWelcome.Window 'willkommen'

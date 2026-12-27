@@ -106,18 +106,33 @@ function Initialize-ZtDownload {
     $script:ZtDlTimer.Start()
     $dl.ResumeButton.Add_Click({ $script:ZtDl.ResumeButton.Visibility = 'Collapsed'; $script:ZtDlState.Operation.Resume() })
     $dl.BrowserButton.Add_Click({ Start-Process $script:ZtDownloadPage })
-    $dl.CloseButton.Add_Click({ $script:ZtDl.Window.Close() })
+    $dl.CloseButton.Add_Click({ if (Test-ZtDownloadActive) { $script:ZtDl.Window.Hide() } else { $script:ZtDl.Window.Close() } })
     $dl.Window.Add_Closing({
         param($sender, $e)
-        $state = $script:ZtDlState
-        if ($state.Operation -and -not $state.Result) {
-            if (-not (Show-ZtMessage -Owner $script:ZtDl.Window -Text (Get-ZtText 'download.cancelAsk') -Yes (Get-ZtText 'download.cancelYes') -No (Get-ZtText 'download.cancelNo') -Danger)) { $e.Cancel = $true; return }
-            $state.Operation.Cancel()
+        if (Test-ZtDownloadActive) {
+            if (-not (Confirm-ZtDownloadCancel $script:ZtDl.Window)) { $e.Cancel = $true; return }
+            $script:ZtDlState.Operation.Cancel()
+            $script:ZtDlState.Operation = $null
         }
         $script:ZtDlTimer.Stop()
     })
     # Beendet auch die Browserprozesse im Hintergrund.
     $dl.Window.Add_Closed({ $script:ZtDlWeb.Dispose() })
+}
+
+function Test-ZtDownloadActive { return [bool]($script:ZtDlState -and $script:ZtDlState.Operation -and -not $script:ZtDlState.Result) }
+
+function Confirm-ZtDownloadCancel {
+    param($Owner)
+    return Show-ZtMessage -Owner $Owner -Text (Get-ZtText 'download.cancelAsk') -Yes (Get-ZtText 'download.cancelYes') -No (Get-ZtText 'download.cancelNo') -Danger
+}
+
+# Bricht ohne Rückfrage ab und schließt auch das ausgeblendete Fenster.
+function Stop-ZtDownload {
+    if (-not $script:ZtDl) { return }
+    if (Test-ZtDownloadActive) { $script:ZtDlState.Operation.Cancel() }
+    $script:ZtDlState.Operation = $null
+    $script:ZtDl.Window.Close()
 }
 
 function Set-ZtDownloadError {
@@ -165,12 +180,16 @@ function Resolve-ZtIsoDownload {
         $pending.Args.ResultFilePath = $path
         $script:ZtDlState.Path = $path
         $script:ZtDlState.Operation = $operation
+        $script:ZtDlState.Error = ''
+        $script:ZtDl.CloseButton.Content = Get-ZtText 'download.background'
     }
     catch {
         $pending.Args.Cancel = $true
         Set-ZtDownloadError $_.Exception.Message
     }
     finally { $pending.Deferral.Complete() }
+    # Der Download läuft weiter, während der Assistent wieder bedienbar ist.
+    if (Test-ZtDownloadActive) { $script:ZtDl.Window.Hide() }
 }
 
 function Update-ZtDownload {
@@ -196,7 +215,11 @@ function Update-ZtDownload {
         'Interrupted' {
             $script:ZtDl.StatusText.Text = (Get-ZtText 'download.interrupted' $operation.InterruptReason)
             $script:ZtDl.ResumeButton.Visibility = if ($operation.CanResume) { 'Visible' } else { 'Collapsed' }
-            if (-not $operation.CanResume) { $state.Operation = $null }
+            if (-not $operation.CanResume) {
+                $state.Operation = $null
+                $script:ZtDl.CloseButton.Content = Get-ZtText 'common.close'
+                Set-ZtDownloadError $script:ZtDl.StatusText.Text
+            }
         }
         'Completed' {
             $state.Result = $state.Path
@@ -205,11 +228,10 @@ function Update-ZtDownload {
     }
 }
 
-# Gibt den Pfad der geladenen ISO zurück, sonst nichts.
+# Kehrt zurück, sobald der Download läuft oder das Fenster geschlossen wird. Ein laufender Download wird wieder angezeigt.
 function Show-ZtDownload {
     param($Owner)
-    Initialize-ZtDownload
+    if (-not (Test-ZtDownloadActive)) { Initialize-ZtDownload }
     $script:ZtDl.Window.Owner = $Owner
     $null = $script:ZtDl.Window.ShowDialog()
-    if ($script:ZtDlState.Result) { return $script:ZtDlState.Result }
 }

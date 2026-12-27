@@ -16,10 +16,22 @@
       <Button Name="SaveButton" ToolTip="@main.saveHint" DockPanel.Dock="Left" Content="@wizard.save" Margin="8,0,0,0"/>
       <Button Name="NextButton" DockPanel.Dock="Right" Content="@wizard.next" MinWidth="150" IsDefault="True" Background="{DynamicResource Accent}" Foreground="{DynamicResource OnAccent}" BorderBrush="{DynamicResource AccentLine}" FontWeight="SemiBold"/>
     </DockPanel>
+    <StackPanel Name="StatusPanel" DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="Collapsed">
+      <TextBlock Name="StatusText" TextWrapping="Wrap" FontSize="13"/>
+      <ProgressBar Name="StatusProgress" Height="6" Margin="0,6,0,0"/>
+    </StackPanel>
     <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,10,0,0"/>
     <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4">
       <DockPanel>
       <StackPanel Name="SearchPanel" DockPanel.Dock="Top" Margin="22,16,22,0" Visibility="Collapsed">
+        <StackPanel Name="ProfilePanel" Margin="0,0,0,14">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <RadioButton Name="MinimalRadio" ToolTip="@tip.minimal" GroupName="Profile" Content="@preset.minimal.title" FontWeight="SemiBold" Margin="0,0,28,0"/>
+            <RadioButton Name="RecommendedRadio" ToolTip="@tip.empfohlen" GroupName="Profile" Content="@preset.empfohlen.title" FontWeight="SemiBold" Margin="0,0,28,0"/>
+            <RadioButton Name="ThoroughRadio" ToolTip="@tip.gruendlich" GroupName="Profile" Content="@preset.gruendlich.title" FontWeight="SemiBold"/>
+          </StackPanel>
+          <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
+        </StackPanel>
 <Grid>
   <TextBox Name="SearchBox" Padding="8,6" ToolTip="@tip.search" AutomationProperties.Name="@common.search"/>
   <TextBlock Text="@common.search" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -71,6 +83,10 @@
           </StackPanel>
 
           <StackPanel Name="Page2" Visibility="Collapsed">
+            <StackPanel Name="SettingsList"/>
+          </StackPanel>
+
+          <StackPanel Name="Page3" Visibility="Collapsed">
             <TextBlock Text="@wizard.pcNote" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.region" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <ComboBox Name="RegionBox" ToolTip="@tip.region" Padding="8,6" Margin="0,0,0,18"/>
@@ -88,22 +104,12 @@
             <TextBlock Text="@wizard.computerHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           </StackPanel>
 
-          <StackPanel Name="Page3" Visibility="Collapsed">
+          <StackPanel Name="Page4" Visibility="Collapsed">
             <RadioButton Name="AskRadio" ToolTip="@tip.ask" GroupName="Account" IsChecked="True" Content="@wizard.ask" Margin="0,0,0,4"/>
             <TextBlock Text="@wizard.askHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="20,0,0,18"/>
             <RadioButton Name="FixedRadio" ToolTip="@tip.fixed" GroupName="Account" Content="@wizard.fixed" Margin="0,0,0,8"/>
             <TextBox Name="UserBox" ToolTip="@tip.user" MaxLength="20" Padding="6" Margin="20,0,0,20" IsEnabled="False"/>
             <TextBlock Text="@wizard.passwordHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
-          </StackPanel>
-
-          <StackPanel Name="Page4" Visibility="Collapsed">
-            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-              <Button Name="RecommendedButton" ToolTip="@tip.empfohlen" Content="@preset.empfohlen.title" Margin="0,0,8,0"/>
-              <Button Name="MinimalButton" ToolTip="@tip.minimal" Content="@preset.minimal.title" Margin="0,0,8,0"/>
-              <Button Name="ThoroughButton" ToolTip="@tip.gruendlich" Content="@preset.gruendlich.title"/>
-            </StackPanel>
-            <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
-            <StackPanel Name="SettingsList"/>
           </StackPanel>
 
           <StackPanel Name="Page5" Visibility="Collapsed">
