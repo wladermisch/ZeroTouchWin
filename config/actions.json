@@ -1,0 +1,955 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "app-werbung",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Werbe-Apps und Spiele von Drittanbietern",
+      "description": "TikTok, Instagram, Facebook, Candy Crush, Disney+, Netflix, Prime Video, LinkedIn und Ähnliches.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "BytedancePte.Ltd.TikTok"
+        },
+        {
+          "type": "appx",
+          "name": "Facebook.Instagram"
+        },
+        {
+          "type": "appx",
+          "name": "Facebook.InstagramBeta"
+        },
+        {
+          "type": "appx",
+          "name": "FACEBOOK.FACEBOOK"
+        },
+        {
+          "type": "appx",
+          "name": "king.com.CandyCrushSaga"
+        },
+        {
+          "type": "appx",
+          "name": "king.com.CandyCrushSodaSaga"
+        },
+        {
+          "type": "appx",
+          "name": "king.com.BubbleWitch3Saga"
+        },
+        {
+          "type": "appx",
+          "name": "Disney.37853FC22B2CE"
+        },
+        {
+          "type": "appx",
+          "name": "4DF9E0F8.Netflix"
+        },
+        {
+          "type": "appx",
+          "name": "AmazonVideo.PrimeVideo"
+        },
+        {
+          "type": "appx",
+          "name": "Amazon.com.Amazon"
+        },
+        {
+          "type": "appx",
+          "name": "LinkedInforWindows"
+        },
+        {
+          "type": "appx",
+          "name": "Duolingo-LearnLanguagesforFree"
+        },
+        {
+          "type": "appx",
+          "name": "AdobePhotoshopExpress"
+        }
+      ]
+    },
+    {
+      "id": "app-bing",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Nachrichten und Wetter",
+      "description": "Microsoft News und MSN Wetter.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.BingNews"
+        },
+        {
+          "type": "appx",
+          "name": "Microsoft.BingWeather"
+        }
+      ]
+    },
+    {
+      "id": "app-solitaire",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Solitaire Collection",
+      "description": "Kartenspiele mit Werbung.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.MicrosoftSolitaireCollection"
+        }
+      ]
+    },
+    {
+      "id": "app-clipchamp",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Clipchamp",
+      "description": "Videoeditor von Microsoft.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Clipchamp.Clipchamp"
+        }
+      ]
+    },
+    {
+      "id": "app-feedback",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Feedback-Hub und Tipps",
+      "description": "Feedback-Hub und die App „Erste Schritte“.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.WindowsFeedbackHub"
+        },
+        {
+          "type": "appx",
+          "name": "Microsoft.Getstarted"
+        }
+      ]
+    },
+    {
+      "id": "app-copilot",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Copilot-App",
+      "description": "Entfernt die Store-Version der Copilot-App.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.Copilot"
+        }
+      ]
+    },
+    {
+      "id": "app-office",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Microsoft-365-Startseite",
+      "description": "Entfernt die App „Microsoft 365 Copilot“ (früher Office-Hub). Ein installiertes Word oder Excel bleibt unberührt.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.MicrosoftOfficeHub"
+        }
+      ]
+    },
+    {
+      "id": "app-teams",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Teams",
+      "description": "Vorinstalliertes Microsoft Teams. Nicht wählen, wenn Teams genutzt wird.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "MSTeams"
+        },
+        {
+          "type": "appx",
+          "name": "MicrosoftTeams"
+        }
+      ]
+    },
+    {
+      "id": "app-powerautomate",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Power Automate und Dev Home",
+      "description": "Automatisierung und Entwickler-Startseite.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.PowerAutomateDesktop"
+        },
+        {
+          "type": "appx",
+          "name": "Microsoft.Windows.DevHome"
+        }
+      ]
+    },
+    {
+      "id": "app-family",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Microsoft Family",
+      "description": "Entfernt nur die App. Nicht wählen, wenn Kinderkonten verwaltet werden.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "MicrosoftCorporationII.MicrosoftFamily"
+        }
+      ]
+    },
+    {
+      "id": "app-outlook",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Neues Outlook",
+      "description": "Vorinstallierte Mail-App. Nicht wählen, wenn sie für E-Mails genutzt wird.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.OutlookForWindows"
+        }
+      ]
+    },
+    {
+      "id": "app-xbox",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Xbox-App",
+      "description": "Entfernt nur die Xbox-App. Anmeldedienste und Game Bar bleiben, damit Spiele weiter laufen.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.GamingApp"
+        }
+      ]
+    },
+    {
+      "id": "app-phonelink",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "Smartphone-Link",
+      "description": "Verbindung zwischen Handy und PC.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "appx",
+          "name": "Microsoft.YourPhone"
+        }
+      ]
+    },
+    {
+      "id": "priv-vorschlaege",
+      "category": "Werbung und Datenschutz",
+      "title": "Werbung und Vorschläge in Windows abschalten",
+      "description": "Keine Vorschläge in Startmenü, Einstellungen, Explorer und Sperrbildschirm, keine automatisch installierten Werbe-Apps.",
+      "source": "Win11Debloat, WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-310093Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-338387Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-338388Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-338389Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-338393Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-353694Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-353696Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SubscribedContent-353698Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SystemPaneSuggestionsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SoftLandingEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "SilentInstalledAppsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "PreInstalledAppsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "OemPreInstalledAppsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "RotatingLockScreenOverlayEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "Start_IrisRecommendations",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "ShowSyncProviderNotifications",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "Start_AccountNotifications",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+          "name": "ScoobeSystemSettingEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested",
+          "name": "Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+          "name": "DisableWindowsConsumerFeatures",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "priv-telemetrie",
+      "category": "Werbung und Datenschutz",
+      "title": "Diagnosedaten auf das Minimum reduzieren",
+      "description": "Werbe-ID, personalisierte Angebote, Feedback-Abfragen und Aktivitätsverlauf aus. Home und Pro senden weiterhin die erforderlichen Diagnosedaten.",
+      "source": "Win11Debloat, WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+          "name": "Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+          "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Input\\TIPC",
+          "name": "Enabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Siuf\\Rules",
+          "name": "NumberOfSIUFInPeriod",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+          "name": "AllowTelemetry",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+          "name": "DoNotShowFeedbackNotifications",
+          "kind": "DWord",
+          "value": 1
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+          "name": "PublishUserActivities",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+          "name": "UploadUserActivities",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "priv-telemetriedienst",
+      "category": "Werbung und Datenschutz",
+      "title": "Telemetrie-Dienst abschalten",
+      "description": "Deaktiviert den Dienst DiagTrack und zwei Aufgaben des Programms zur Benutzerfreundlichkeit.",
+      "source": "Win11Debloat, WinUtil",
+      "steps": [
+        {
+          "type": "service",
+          "name": "DiagTrack",
+          "startup": "Disabled"
+        },
+        {
+          "type": "task",
+          "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\",
+          "name": "Consolidator"
+        },
+        {
+          "type": "task",
+          "path": "\\Microsoft\\Windows\\Customer Experience Improvement Program\\",
+          "name": "UsbCeip"
+        }
+      ]
+    },
+    {
+      "id": "priv-bing",
+      "category": "Werbung und Datenschutz",
+      "title": "Bing-Suche im Startmenü abschalten",
+      "description": "Die Suche zeigt nur noch lokale Ergebnisse.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+          "name": "DisableSearchBoxSuggestions",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "priv-recall",
+      "category": "Werbung und Datenschutz",
+      "title": "Recall abschalten",
+      "description": "Windows speichert keine Bildschirm-Schnappschüsse. Wirkt nur auf Copilot+-PCs.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+          "name": "DisableAIDataAnalysis",
+          "kind": "DWord",
+          "value": 1
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+          "name": "AllowRecallEnablement",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "priv-uebermittlung",
+      "category": "Werbung und Datenschutz",
+      "title": "Updates nicht an andere PCs verteilen",
+      "description": "Updates kommen weiterhin direkt von Microsoft, aber der PC lädt sie nicht mehr für andere hoch.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+          "name": "DODownloadMode",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "priv-wpbt",
+      "category": "Werbung und Datenschutz",
+      "title": "Hersteller-Software aus dem BIOS blockieren",
+      "description": "Verhindert, dass das Mainboard beim Start selbst Programme installiert (WPBT). Kann Diebstahlschutz-Software von Notebooks betreffen.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+          "name": "DisableWpbtExecution",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "priv-edge",
+      "category": "Werbung und Datenschutz",
+      "title": "Werbung in Edge abschalten",
+      "description": "Kein MSN-Feed, keine Einkaufshilfe, keine Rewards. Edge zeigt danach „Von Ihrer Organisation verwaltet“ an.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "NewTabPageContentEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "EdgeShoppingAssistantEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "ShowRecommendationsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "ShowMicrosoftRewards",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "SpotlightExperiencesAndRecommendationsEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge",
+          "name": "HideFirstRunExperience",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "ui-dateiendungen",
+      "category": "Oberfläche und Bedienung",
+      "title": "Dateiendungen anzeigen",
+      "description": "Hilft, gefährliche Anhänge wie „Rechnung.pdf.exe“ zu erkennen.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "HideFileExt",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ui-dieserpc",
+      "category": "Oberfläche und Bedienung",
+      "title": "Explorer mit „Dieser PC“ öffnen",
+      "description": "Statt der Startseite mit zuletzt verwendeten Dateien.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "LaunchTo",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "ui-taskende",
+      "category": "Oberfläche und Bedienung",
+      "title": "„Task beenden“ in der Taskleiste",
+      "description": "Hängende Programme per Rechtsklick beenden.",
+      "source": "Win11Debloat, WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+          "name": "TaskbarEndTask",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "ui-widgets",
+      "category": "Oberfläche und Bedienung",
+      "title": "Widgets abschalten",
+      "description": "Entfernt das Nachrichten- und Wetterfeld aus der Taskleiste.",
+      "source": "Microsoft-Richtlinie",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Dsh",
+          "name": "AllowNewsAndInterests",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ui-suche",
+      "category": "Oberfläche und Bedienung",
+      "title": "Suche als Symbol",
+      "description": "Verkleinert das Suchfeld in der Taskleiste zu einem Symbol.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+          "name": "SearchboxTaskbarMode",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "ui-taskansicht",
+      "category": "Oberfläche und Bedienung",
+      "title": "Taskansicht-Knopf ausblenden",
+      "description": "Win+Tab funktioniert weiterhin.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "ShowTaskViewButton",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ui-dunkel",
+      "category": "Oberfläche und Bedienung",
+      "title": "Dunkles Design",
+      "description": "Windows und Apps im dunklen Modus.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "name": "AppsUseLightTheme",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+          "name": "SystemUsesLightTheme",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ui-links",
+      "category": "Oberfläche und Bedienung",
+      "title": "Taskleiste linksbündig",
+      "description": "Startknopf links wie bei Windows 10.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "TaskbarAl",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "ui-kontextmenue",
+      "category": "Oberfläche und Bedienung",
+      "title": "Klassisches Kontextmenü",
+      "description": "Zeigt beim Rechtsklick sofort alle Einträge.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+          "name": "",
+          "kind": "String",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "id": "ui-maus",
+      "category": "Oberfläche und Bedienung",
+      "title": "Mausbeschleunigung aus",
+      "description": "Für Spiele beliebt, im Alltag Geschmackssache.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Control Panel\\Mouse",
+          "name": "MouseSpeed",
+          "kind": "String",
+          "value": "0"
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Control Panel\\Mouse",
+          "name": "MouseThreshold1",
+          "kind": "String",
+          "value": "0"
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Control Panel\\Mouse",
+          "name": "MouseThreshold2",
+          "kind": "String",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "id": "ui-einrastfunktion",
+      "category": "Oberfläche und Bedienung",
+      "title": "Einrastfunktion-Tastenkürzel aus",
+      "description": "Keine Abfrage mehr nach fünfmal Umschalt. Nicht wählen, wenn die Bedienungshilfe gebraucht wird.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Control Panel\\Accessibility\\StickyKeys",
+          "name": "Flags",
+          "kind": "String",
+          "value": "506"
+        }
+      ]
+    },
+    {
+      "id": "prog-firefox",
+      "category": "Programme installieren",
+      "title": "Firefox",
+      "description": "Browser. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Mozilla.Firefox"
+        }
+      ]
+    },
+    {
+      "id": "prog-chrome",
+      "category": "Programme installieren",
+      "title": "Google Chrome",
+      "description": "Browser. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Google.Chrome"
+        }
+      ]
+    },
+    {
+      "id": "prog-brave",
+      "category": "Programme installieren",
+      "title": "Brave",
+      "description": "Browser. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Brave.Brave"
+        }
+      ]
+    },
+    {
+      "id": "prog-7zip",
+      "category": "Programme installieren",
+      "title": "7-Zip",
+      "description": "Archive packen und entpacken. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "7zip.7zip"
+        }
+      ]
+    },
+    {
+      "id": "prog-vlc",
+      "category": "Programme installieren",
+      "title": "VLC",
+      "description": "Medienplayer. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "VideoLAN.VLC"
+        }
+      ]
+    },
+    {
+      "id": "prog-libreoffice",
+      "category": "Programme installieren",
+      "title": "LibreOffice",
+      "description": "Büropaket. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "TheDocumentFoundation.LibreOffice"
+        }
+      ]
+    },
+    {
+      "id": "prog-acrobat",
+      "category": "Programme installieren",
+      "title": "Adobe Acrobat Reader",
+      "description": "PDF-Reader. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Adobe.Acrobat.Reader.64-bit"
+        }
+      ]
+    },
+    {
+      "id": "prog-thunderbird",
+      "category": "Programme installieren",
+      "title": "Thunderbird",
+      "description": "E-Mail. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Mozilla.Thunderbird"
+        }
+      ]
+    },
+    {
+      "id": "prog-notepadpp",
+      "category": "Programme installieren",
+      "title": "Notepad++",
+      "description": "Texteditor. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Notepad++.Notepad++"
+        }
+      ]
+    },
+    {
+      "id": "prog-bitwarden",
+      "category": "Programme installieren",
+      "title": "Bitwarden",
+      "description": "Passwortmanager. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Bitwarden.Bitwarden"
+        }
+      ]
+    },
+    {
+      "id": "prog-steam",
+      "category": "Programme installieren",
+      "title": "Steam",
+      "description": "Spiele. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Valve.Steam"
+        }
+      ]
+    },
+    {
+      "id": "prog-discord",
+      "category": "Programme installieren",
+      "title": "Discord",
+      "description": "Sprach- und Textchat. Installation über winget.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "winget",
+          "id": "Discord.Discord"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,379 @@
+﻿# Tests ohne Zusatzmodule. Unter Windows wird die echte Registry benutzt (nur ein eigener
+# Testschlüssel in HKCU), auf anderen Systemen eine Nachbildung im Speicher.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$onWindows = $env:OS -eq 'Windows_NT'
+$script:passed = 0
+$script:failures = @()
+
+function Test-That {
+    param([string]$Name, [scriptblock]$Body)
+    try { & $Body; $script:passed++; Write-Host "  ok    $Name" }
+    catch { $script:failures += $Name; Write-Host "  FEHLT $Name`n        $($_.Exception.Message)" -ForegroundColor Red }
+}
+function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
+
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui') { . (Join-Path $root "src/$file.ps1") }
+$data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
+$script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
+Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
+
+# --- Nachbildungen ---
+if (-not $onWindows) {
+    $script:reg = @{}
+    function Test-ZtRegKey { param($Path) return $script:reg.ContainsKey($Path) }
+    function Get-ZtRegValue {
+        param($Path, $Name)
+        if ($script:reg.ContainsKey($Path) -and $script:reg[$Path].ContainsKey($Name)) {
+            $v = $script:reg[$Path][$Name]
+            return [pscustomobject]@{ Exists = $true; Kind = $v.Kind; Value = $v.Value }
+        }
+        return [pscustomobject]@{ Exists = $false; Kind = $null; Value = $null }
+    }
+    function Set-ZtRegValue {
+        param($Path, $Name, $Kind, $Value)
+        $p = $Path
+        while (($p -split '\\').Count -gt 1) {
+            if (-not $script:reg.ContainsKey($p)) { $script:reg[$p] = @{} }
+            $p = $p.Substring(0, $p.LastIndexOf('\'))
+        }
+        $script:reg[$Path][$Name] = @{ Kind = $Kind; Value = (ConvertTo-ZtRegData -Kind $Kind -Value $Value) }
+    }
+    function Remove-ZtRegValue { param($Path, $Name) if ($script:reg.ContainsKey($Path)) { $script:reg[$Path].Remove($Name) } }
+    function Remove-ZtRegKeyIfEmpty {
+        param($Path)
+        $children = @($script:reg.Keys | Where-Object { $_.StartsWith("$Path\") })
+        if ($script:reg.ContainsKey($Path) -and $script:reg[$Path].Count -eq 0 -and $children.Count -eq 0) { $script:reg.Remove($Path) }
+    }
+}
+$script:installed = @(); $script:provisioned = @(); $script:service = @{ StartType = 'Automatic' }
+$script:task = @{ State = 'Ready' }; $script:stuck = $false
+function Get-AppxPackage { param([switch]$AllUsers, $ErrorAction) $script:installed }
+function Get-AppxProvisionedPackage { param([switch]$Online, $ErrorAction) $script:provisioned }
+function Remove-AppxPackage { param($Package, [switch]$AllUsers, $ErrorAction) if ($script:stuck) { throw 'gesperrt' }; $script:installed = @($script:installed | Where-Object { $_.PackageFullName -ne $Package }) }
+function Remove-AppxProvisionedPackage { param([switch]$Online, [switch]$AllUsers, $PackageName, $ErrorAction) $script:provisioned = @($script:provisioned | Where-Object { $_.PackageName -ne $PackageName }) }
+function Get-Service { param($Name, $ErrorAction) [pscustomobject]$script:service }
+function Set-Service { param($Name, $StartupType, $ErrorAction) $script:service.StartType = $StartupType }
+function Stop-Service { param($Name, [switch]$Force, $ErrorAction, $WarningAction) }
+function Get-ScheduledTask { param($TaskPath, $TaskName, $ErrorAction) [pscustomobject]$script:task }
+function Disable-ScheduledTask { param($TaskPath, $TaskName, $ErrorAction) $script:task.State = 'Disabled' }
+function Enable-ScheduledTask { param($TaskPath, $TaskName, $ErrorAction) $script:task.State = 'Ready' }
+
+$catalog = @(Get-ZtActions)
+$testActions = $null
+$script:runCounter = 0
+function Use-Actions { param($Actions) $script:testActions = $Actions; $script:runCounter++; $script:ZtRunId = '9999-{0:D4}' -f $script:runCounter }
+function Get-ZtActions { if ($script:testActions) { return @($script:testActions) } return $catalog }
+function New-Action { param($Id, $Steps) [pscustomobject]@{ id = $Id; category = 'T'; title = $Id; description = ''; steps = @($Steps) } }
+$key = "HKCU\Software\ZeroTouchWinTest_$PID"
+
+Write-Host 'Dateien'
+Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Umlaute in PowerShell 5.1)' {
+    foreach ($f in Get-ChildItem $root -Recurse -Filter *.ps1) {
+        $errors = $null; $tokens = $null
+        $null = [Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+        Assert ($errors.Count -eq 0) "$($f.Name): $($errors -join '; ')"
+        $modern = @($tokens | Where-Object { [string]$_.Kind -in 'QuestionQuestion', 'QuestionQuestionEquals', 'QuestionMark', 'AndAnd', 'OrOr', 'QuestionDot' })
+        Assert ($modern.Count -eq 0) "$($f.Name): Syntax, die PowerShell 5.1 nicht kennt"
+        $b = [IO.File]::ReadAllBytes($f.FullName)
+        Assert ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) "$($f.Name): BOM fehlt"
+    }
+}
+Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
+    [xml]$xaml = Get-Content (Join-Path $root 'ui/MainWindow.xaml') -Raw -Encoding UTF8
+    $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
+    $code = Get-Content (Join-Path $root 'src/Gui.ps1') -Raw -Encoding UTF8
+    foreach ($m in [regex]::Matches($code, '(?i)(?:\$|:)(?:Zt)?ui\.(\w+)')) {
+        $n = $m.Groups[1].Value
+        Assert ($n -in 'Window', 'Checks' -or $names -contains $n) "Fehlt im XAML: $n"
+    }
+}
+
+Write-Host 'Konfiguration'
+Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
+    Assert ((@($catalog.id) | Select-Object -Unique).Count -eq $catalog.Count) 'Doppelte ID'
+    foreach ($a in $catalog) {
+        Assert ($a.title -and $a.category -and $a.description -and @($a.steps).Count) $a.id
+        foreach ($s in $a.steps) {
+            switch ($s.type) {
+                'registry' { $null = Split-ZtRegPath $s.path; $null = ConvertTo-ZtRegData $s.kind $s.value; Assert ($null -ne $s.name) $a.id }
+                'service' { Assert ($s.name -and $s.startup) $a.id }
+                'task' { Assert ($s.name -and $s.path.EndsWith('\')) $a.id }
+                'appx' { Assert $s.name $a.id }
+                'winget' { Assert ($s.id -match '^[A-Za-z0-9.+_-]+$') $a.id }
+                default { throw "Unbekannte Schrittart in $($a.id)" }
+            }
+        }
+    }
+}
+Test-That 'Profile verweisen nur auf vorhandene Aktionen' {
+    foreach ($p in Get-ZtPresets) { foreach ($id in $p.actions) { Assert ($catalog.id -contains $id) "$($p.id): $id" } }
+}
+Test-That 'Keine Aktion schaltet Defender oder Windows Update ab oder entfernt geschützte Apps wie Edge' {
+    foreach ($s in $catalog.steps) {
+        if ($s.type -eq 'registry') { Assert ($s.path -notmatch 'Defender|WindowsUpdate') $s.path }
+        if ($s.type -eq 'service') { Assert ($s.name -notin 'WinDefend', 'wuauserv', 'UsoSvc', 'BITS', 'SecurityHealthService', 'mpssvc') $s.name }
+        if ($s.type -eq 'appx') { foreach ($p in $script:ZtProtectedApps) { Assert (-not (Test-ZtAppxName $p $s.name)) $s.name } }
+    }
+}
+
+Write-Host 'Schritte'
+Test-That 'App-Namen treffen nur ganze Namen' {
+    Assert (Test-ZtAppxName 'Microsoft.BingNews' 'Microsoft.BingNews')
+    Assert (Test-ZtAppxName '7EE7776C.LinkedInforWindows' 'LinkedInforWindows')
+    Assert (-not (Test-ZtAppxName 'Microsoft.BingNewsExtra' 'Microsoft.BingNews'))
+    Assert (-not (Test-ZtAppxName 'MicrosoftXBingNews' 'Microsoft.BingNews'))
+}
+Test-That 'Apps werden installiert und bereitgestellt entfernt, andere bleiben' {
+    $script:installed = @([pscustomobject]@{ Name = 'A.Junk'; PackageFullName = 'A.Junk_1' }, [pscustomobject]@{ Name = 'A.Gut'; PackageFullName = 'A.Gut_1' })
+    $script:provisioned = @([pscustomobject]@{ DisplayName = 'A.Junk'; PackageName = 'A.Junk_1' })
+    Use-Actions (New-Action 'app' ([pscustomobject]@{ type = 'appx'; name = 'A.Junk' }))
+    $r = Invoke-ZtRun -ActionIds 'app' -NoRestorePoint
+    Assert ($r.Changed -eq 1 -and $script:installed.Count -eq 1 -and $script:installed[0].Name -eq 'A.Gut' -and $script:provisioned.Count -eq 0)
+    $r = Invoke-ZtRun -ActionIds 'app' -NoRestorePoint
+    Assert ($r.Changed -eq 0 -and $r.Failed -eq 0) 'Zweiter Lauf muss ohne Wirkung sein'
+}
+Test-That 'Nicht entfernbare App zählt als Fehler und stoppt den Rest nicht' {
+    $script:stuck = $true
+    $script:installed = @([pscustomobject]@{ Name = 'A.Junk'; PackageFullName = 'A.Junk_1' })
+    Use-Actions @((New-Action 'a' ([pscustomobject]@{ type = 'appx'; name = 'A.Junk' })), (New-Action 'b' ([pscustomobject]@{ type = 'task'; path = '\x\'; name = 't' })))
+    $script:task.State = 'Ready'
+    $r = Invoke-ZtRun -ActionIds 'a', 'b' -NoRestorePoint
+    $script:stuck = $false
+    Assert ($r.Failed -eq 1 -and $r.Changed -eq 1)
+}
+Test-That 'Geschützte Apps werden verweigert' {
+    $threw = $false
+    try { Invoke-ZtAppxStep ([pscustomobject]@{ name = 'Microsoft.WindowsStore' }) } catch { $threw = $true }
+    Assert $threw
+}
+Test-That 'winget-Codes werden richtig gedeutet' {
+    function Invoke-ZtWinget { param($Id) $script:code }
+    $step = [pscustomobject]@{ id = 'X.Y' }
+    foreach ($case in @(0, 'ok'), @(-1978334967, 'ok'), @(-1978335189, 'unchanged'), @(-1978335135, 'unchanged')) {
+        $script:code = $case[0]; Assert ((Invoke-ZtWingetStep $step) -eq $case[1]) $case[0]
+    }
+    $script:code = -1978334960; $message = ''
+    try { Invoke-ZtWingetStep $step } catch { $message = $_.Exception.Message }
+    Assert ($message -match '0x8A150110') $message
+}
+
+Write-Host 'Lauf und Rückgängig'
+$steps = @(
+    [pscustomobject]@{ type = 'registry'; path = "$key\Alt"; name = 'Zahl'; kind = 'DWord'; value = 0 }
+    [pscustomobject]@{ type = 'registry'; path = "$key\Neu\Tief"; name = ''; kind = 'String'; value = '' }
+    [pscustomobject]@{ type = 'registry'; path = "$key\Alt"; name = 'Pfad'; kind = 'String'; value = 'x' }
+    [pscustomobject]@{ type = 'service'; name = 'Dienst'; startup = 'Disabled' }
+    [pscustomobject]@{ type = 'task'; path = '\x\'; name = 't' }
+)
+function Reset-State {
+    Set-ZtRegValue "$key\Alt" 'Zahl' 'DWord' 7
+    Set-ZtRegValue "$key\Alt" 'Pfad' 'ExpandString' '%SystemRoot%\a'
+    $script:service.StartType = 'Automatic'; $script:task.State = 'Ready'
+    Use-Actions (New-Action 'alles' $steps)
+}
+Test-That 'Vorschau verändert nichts' {
+    Reset-State
+    $null = Invoke-ZtRun -ActionIds 'alles' -DryRun
+    Assert ((Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 7)
+    Assert ($script:service.StartType -eq 'Automatic' -and $script:task.State -eq 'Ready')
+    Assert (-not (Test-Path $script:ZtBackupPath)) 'Vorschau darf keine Sicherung anlegen'
+}
+Test-That 'Lauf ändert, Rückgängig stellt Wert, Typ und Schlüssel wieder her' {
+    Reset-State
+    $r = Invoke-ZtRun -ActionIds 'alles' -NoRestorePoint
+    Assert ($r.Failed -eq 0 -and $r.Changed -eq 1) 'Lauf'
+    Assert ((Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 0 -and (Test-ZtRegKey "$key\Neu\Tief"))
+    Assert ($script:service.StartType -eq 'Disabled' -and $script:task.State -eq 'Disabled')
+    Assert (Test-Path $r.Report) 'Bericht'
+    $u = Invoke-ZtUndo
+    Assert ($u.Failed -eq 0) 'Undo'
+    Assert ((Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 7)
+    $p = Get-ZtRegValue "$key\Alt" 'Pfad'
+    Assert ($p.Kind -eq 'ExpandString' -and $p.Value -eq '%SystemRoot%\a') 'Typ'
+    Assert (-not (Test-ZtRegKey "$key\Neu")) 'Neue Schlüssel müssen verschwinden'
+    Assert ($script:service.StartType -eq 'Automatic' -and $script:task.State -eq 'Ready')
+}
+Test-That 'Rückgängig überschreibt keine späteren Änderungen des Nutzers' {
+    Reset-State
+    $null = Invoke-ZtRun -ActionIds 'alles' -NoRestorePoint
+    Set-ZtRegValue "$key\Alt" 'Zahl' 'DWord' 42
+    $null = Invoke-ZtUndo
+    Assert ((Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 42)
+}
+Test-That 'Ohne Wiederherstellungspunkt bricht der Lauf vor der ersten Änderung ab' {
+    function New-ZtRestorePoint { throw 'aus' }
+    Reset-State; $threw = $false
+    try { $null = Invoke-ZtRun -ActionIds 'alles' } catch { $threw = $true }
+    Assert ($threw -and (Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 7)
+}
+Test-That 'Abbrechen stoppt vor der nächsten Aktion' {
+    Reset-State; $script:sync.Cancel = $true
+    $r = Invoke-ZtRun -ActionIds 'alles' -NoRestorePoint
+    $script:sync.Cancel = $false
+    Assert (@($r.Results).Count -eq 0 -and (Get-ZtRegValue "$key\Alt" 'Zahl').Value -eq 7)
+}
+Test-That 'Vorschau des ganzen Katalogs läuft durch' {
+    Use-Actions $null
+    $r = Invoke-ZtRun -ActionIds @($catalog.id) -DryRun
+    Assert (@($r.Results).Count -eq $catalog.Count)
+}
+
+Test-That 'Der Hintergrundlauf der Oberfläche liefert Ereignisse und Ergebnis' {
+    $box = New-Object psobject
+    foreach ($m in 'Clear', 'ScrollToEnd', 'AppendText') { $box | Add-Member ScriptMethod $m { param($t) } }
+    $script:ZtUi = @{ LogBox = $box }
+    foreach ($n in 'Progress', 'ReportButton', 'RestartButton', 'CancelButton', 'StartButton', 'UndoButton', 'SidePanel', 'ActionList') {
+        $script:ZtUi[$n] = @{ Value = 0; Visibility = ''; IsEnabled = $true; Content = '' }
+    }
+    $script:ZtTimer = New-Object psobject
+    foreach ($m in 'Start', 'Stop') { $script:ZtTimer | Add-Member ScriptMethod $m { } }
+    Start-ZtWorker -Mode run -Ids 'app-bing', 'ui-dunkel' -DryRun $true -NoRestorePoint $true
+    $end = (Get-Date).AddSeconds(30)
+    while (-not $script:ZtJob.Done -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+    Assert $script:ZtJob.Done 'Zeitüberschreitung'
+    Assert (-not $script:ZtJob.Error) $script:ZtJob.Error
+    Receive-ZtEvents
+    Assert ($script:ZtUi.Progress.Value -eq 100 -and $script:ZtUi.ReportButton.Visibility -eq 'Visible')
+    Assert ($script:ZtUi.RestartButton.Visibility -eq 'Collapsed') 'Nach einer Vorschau ist kein Neustart nötig'
+}
+
+Write-Host 'Installationsmedium'
+$setup = [pscustomobject]@{ User = 'Max Müller'; Computer = 'PC-Max'; Edition = 'pro'; Region = 'de-DE' }
+$media = Join-Path $data 'medium'
+$script:imageVersion = '10.0.26100.1'
+function Get-WindowsImage { param($ImagePath, $Index, $ErrorAction) [pscustomobject]@{ ImageName = 'Windows 11 Home'; Version = $script:imageVersion } }
+function New-TestMedia {
+    if (Test-Path $media) { Remove-Item $media -Recurse -Force }
+    foreach ($f in 'sources/boot.wim', 'sources/install.esd', 'efi/boot/bootx64.efi', 'setup.exe') {
+        $null = New-Item -ItemType File -Force -Path (Join-Path $media $f)
+    }
+    [IO.File]::WriteAllText((Join-Path $media 'sources/lang.ini'), "[Available UI Languages]`r`nde-DE = 3`r`n`r`n[Fallback Languages]`r`nde-DE = en-us`r`n")
+}
+function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
+
+Test-That 'Medium wird erkannt: Architektur, Sprache, Windows 11' {
+    New-TestMedia
+    $info = Get-ZtMediaInfo $media
+    Assert ($info.Architecture -eq 'amd64' -and $info.Language -eq 'de-DE') "$($info.Architecture) $($info.Language)"
+    $script:imageVersion = '10.0.19045.1'
+    Assert-Throws { Get-ZtMediaInfo $media } 'Windows 10 muss abgelehnt werden'
+    $script:imageVersion = '10.0.26100.1'
+    Remove-Item (Join-Path $media 'sources/boot.wim')
+    Assert-Throws { Get-ZtMediaInfo $media } 'Leerer Stick muss abgelehnt werden'
+}
+Test-That 'Antwortdatei: gültiges XML, fragt nach der Partition, enthält kein Passwort' {
+    New-TestMedia
+    foreach ($edition in $script:ZtEditions.Keys) {
+        foreach ($region in $script:ZtRegions.Keys) {
+            $s = [pscustomobject]@{ User = "Max's PC"; Computer = ''; Edition = $edition; Region = $region }
+            [xml]$x = New-ZtAnswerFile -Setup $s -Media (Get-ZtMediaInfo $media)
+            Assert ($x.GetElementsByTagName('DiskConfiguration').Count -eq 0) 'Festplatte darf nie automatisch gewählt werden'
+            Assert ($x.GetElementsByTagName('InstallTo').Count -eq 0) 'Zielpartition darf nicht vorgegeben sein'
+            Assert ($x.GetElementsByTagName('ProductKey').Count -eq [int]($edition -ne 'auto')) $edition
+            Assert ($x.GetElementsByTagName('Username')[0].InnerText -eq "Max's PC") 'Name'
+            foreach ($p in $x.GetElementsByTagName('Password')) { Assert ($p.Value -eq '') 'Passwort' }
+            # Grenzen von Windows Setup
+            foreach ($p in $x.GetElementsByTagName('Path')) { Assert ($p.InnerText.Length -le 259) "Path zu lang: $($p.InnerText.Length)" }
+            foreach ($p in $x.GetElementsByTagName('CommandLine')) { Assert ($p.InnerText.Length -le 1024) 'CommandLine zu lang' }
+        }
+    }
+}
+Test-That 'Ungültige Namen werden abgelehnt' {
+    foreach ($u in '', 'a/b', 'a"b', 'Administrator', ('x' * 21), 'punkt.', 'a%b') {
+        $s = $setup.PSObject.Copy(); $s.User = $u; Assert-Throws { Assert-ZtSetup $s } "Benutzer: $u"
+    }
+    foreach ($c in '12345', '-x', 'x-', 'mit leer', ('x' * 16)) {
+        $s = $setup.PSObject.Copy(); $s.Computer = $c; Assert-Throws { Assert-ZtSetup $s } "PC: $c"
+    }
+    Assert-ZtSetup $setup
+}
+Test-That 'Stick ergänzen, erneut beschreiben und wieder entfernen' {
+    New-TestMedia
+    $answer = Join-Path $media 'autounattend.xml'
+    [IO.File]::WriteAllText($answer, '<fremd/>')
+    [IO.File]::WriteAllText((Join-Path $media 'privat.txt'), 'bleibt')
+    $null = Invoke-ZtMediaJob -Mode usb -Path $media -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
+    $null = Invoke-ZtMediaJob -Mode usb -Path $media -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
+    $plan = Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')
+    Assert (@($plan.actions).Count -eq 2 -and $plan.user -eq 'Max Müller')
+    foreach ($f in 'ZeroTouchWin.ps1', 'src/FirstLogon.ps1', 'config/actions.json') { Assert (Test-Path (Join-Path $media "ZeroTouchWin/$f")) $f }
+    Assert (Test-ZtOwnAnswerFile $answer)
+    $null = Invoke-ZtMediaJob -Mode clean -Path $media
+    Assert ((Get-Content $answer -Raw) -match 'fremd') 'Fremde Antwortdatei muss zurückkommen'
+    Assert (-not (Test-Path (Join-Path $media 'ZeroTouchWin')) -and (Test-Path (Join-Path $media 'privat.txt')))
+}
+Test-That 'ISO-Aufruf ist für beide Architekturen richtig' {
+    $a = Get-ZtIsoArguments -Folder 'C:\w d' -Output 'D:\o.iso' -Architecture 'amd64'
+    Assert ($a.Contains('2#p0,e,b"C:\w d\boot\etfsboot.com"#pEF,e,b"C:\w d\efi\microsoft\boot\efisys.bin"')) $a
+    $a = Get-ZtIsoArguments -Folder 'C:\w' -Output 'D:\o.iso' -Architecture 'arm64'
+    Assert ($a.Contains('-bootdata:1#pEF') -and -not $a.Contains('etfsboot')) $a
+}
+
+Write-Host 'Erste Anmeldung'
+$script:ran = @(); $script:online = $true; $script:broken = @(); $script:taskOn = $false; $script:account = 0; $script:restarts = 0
+$realRun = ${function:Invoke-ZtRun}
+$realRoot = $script:ZtRoot
+$script:ZtRoot = Join-Path $data 'ziel'
+$null = New-Item -ItemType Directory $script:ZtRoot
+function Invoke-ZtRun {
+    param($ActionIds, [switch]$DryRun, [switch]$NoRestorePoint)
+    $script:ran += $ActionIds
+    [pscustomobject]@{ Results = @($ActionIds | ForEach-Object { [pscustomobject]@{ Id = $_; Status = $(if ($script:broken -contains $_) { 'failed' } else { 'ok' }) } }) }
+}
+function Wait-ZtInternet { param($Minutes) return $script:online }
+function Register-ZtResume { $script:taskOn = $true }
+function Unregister-ScheduledTask { param($TaskName, $Confirm, $ErrorAction) $script:taskOn = $false }
+function Complete-ZtAccount { $script:account++ }
+function Restart-ZtComputer { $script:restarts++ }
+function Start-FirstLogon {
+    $script:ran = @(); $script:account = 0; $script:restarts = 0
+    '{"version":1,"user":"x","actions":["app-bing","ui-dunkel","prog-vlc","prog-7zip"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
+    Invoke-ZtFirstLogon
+}
+Test-That 'Mit Internet: alles läuft, danach nur noch ein zweiter App-Durchgang' {
+    Start-FirstLogon
+    Assert ($script:ran.Count -eq 4 -and $script:account -eq 1 -and $script:restarts -eq 1 -and $script:taskOn)
+    Assert ((@((Read-ZtJson (Get-ZtPendingPath)).actions) -join ',') -eq 'app-bing')
+    $script:ran = @(); Invoke-ZtResume
+    Assert (($script:ran -join ',') -eq 'app-bing' -and -not $script:taskOn -and -not (Test-Path (Get-ZtPendingPath)))
+    Assert ($script:account -eq 1) 'Konto darf nur einmal abgeschlossen werden'
+}
+Test-That 'Ohne Internet: Einstellungen laufen, Programme werden nachgeholt' {
+    $script:online = $false; Start-FirstLogon
+    Assert (($script:ran -join ',') -eq 'app-bing,ui-dunkel' -and $script:taskOn)
+    Invoke-ZtResume; Assert $script:taskOn 'Aufgabe muss bleiben'
+    $script:online = $true; $script:ran = @(); Invoke-ZtResume
+    Assert (($script:ran -join ',') -eq 'prog-vlc,prog-7zip' -and -not $script:taskOn)
+}
+Test-That 'Dauerhaft fehlschlagendes Programm endet nach fünf Versuchen' {
+    $script:broken = 'prog-vlc'; Start-FirstLogon
+    $n = 0
+    while ($script:taskOn -and $n -lt 20) { Invoke-ZtResume; $n++ }
+    $script:broken = @()
+    Assert ($n -eq 5) "Versuche: $n"
+}
+Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlossen' {
+    $script:account = 0
+    Set-ZtPending -ActionIds 'app-bing' -Attempt 0 -AccountOpen $true
+    Invoke-ZtResume
+    Assert ($script:account -eq 1)
+}
+$script:ZtRoot = $realRoot
+Set-Item function:Invoke-ZtRun $realRun
+
+if ($onWindows) {
+    Write-Host 'Fenster (nur Windows)'
+    Test-That 'Fenster lädt, Profile setzen die Auswahl' {
+        $script:ZtUi = Import-ZtWindow
+        Add-ZtActionList $script:ZtUi
+        $script:ZtUi.TargetIso.IsChecked = $true
+        Update-ZtTarget
+        Assert ([string]$script:ZtUi.IsoPanel.Visibility -eq 'Visible' -and [string]$script:ZtUi.PcPanel.Visibility -eq 'Collapsed') 'Zielwechsel'
+        foreach ($p in Get-ZtPresets) { Select-ZtPreset $p.id; Assert ((Get-ZtSelection).Count -eq @($p.actions).Count) $p.id }
+    }
+    Remove-Item "HKCU:\Software\ZeroTouchWinTest_$PID" -Recurse -Force -ErrorAction SilentlyContinue
+}
+Remove-Item -LiteralPath $data -Recurse -Force
+Write-Host "`n$script:passed bestanden, $($script:failures.Count) fehlgeschlagen"
+if ($script:failures.Count) { exit 1 }

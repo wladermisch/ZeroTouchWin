@@ -1,0 +1,47 @@
+{
+  "presets": [
+    {
+      "id": "minimal",
+      "title": "Minimal",
+      "description": "Entfernt nur eindeutige Werbung und Spiele. Für PCs, die du an andere weitergibst.",
+      "actions": [
+        "app-werbung",
+        "app-bing",
+        "app-solitaire",
+        "app-feedback",
+        "priv-vorschlaege",
+        "priv-telemetrie",
+        "priv-bing",
+        "ui-dateiendungen"
+      ]
+    },
+    {
+      "id": "empfohlen",
+      "title": "Empfohlen",
+      "description": "Zusätzlich weniger Hintergrunddienste und eine aufgeräumte Taskleiste.",
+      "actions": [
+        "app-werbung",
+        "app-bing",
+        "app-solitaire",
+        "app-feedback",
+        "priv-vorschlaege",
+        "priv-telemetrie",
+        "priv-bing",
+        "ui-dateiendungen",
+        "app-clipchamp",
+        "app-copilot",
+        "app-office",
+        "app-powerautomate",
+        "priv-telemetriedienst",
+        "priv-recall",
+        "priv-uebermittlung",
+        "priv-wpbt",
+        "ui-dieserpc",
+        "ui-taskende",
+        "ui-widgets",
+        "ui-suche",
+        "ui-taskansicht"
+      ]
+    }
+  ]
+}
