@@ -28,7 +28,9 @@ function Save-ZtTheme {
 function Set-ZtTheme {
     param($Window, [ValidateSet('dark', 'light')][string]$Theme)
     foreach ($name in $script:ZtThemes[$Theme].Keys) {
-        $Window.Resources[$name] = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($script:ZtThemes[$Theme][$name]))
+        $brush = New-Object Windows.Media.SolidColorBrush ([Windows.Media.ColorConverter]::ConvertFromString($script:ZtThemes[$Theme][$name]))
+        # Ohne die Hülle von PowerShell, sonst lehnt WPF den Wert ab.
+        $Window.Resources[$name] = $brush.PSObject.BaseObject
     }
     $Window.Tag = $Theme
     Set-ZtTitleBar $Window
