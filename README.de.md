@@ -1,6 +1,6 @@
 # ZeroTouchWin
 
-[English](README.md) | **Deutsch**
+[English](README.md) | **Deutsch** | [Webseite](https://wladermisch.github.io/ZeroTouchWin/de/)
 
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
@@ -137,6 +137,7 @@ Protokoll, Bericht und Sicherung liegen in `%LOCALAPPDATA%\ZeroTouchWin`.
 - `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`, `vendor`)
 - `config/drivers.json`: die Hardwareliste für die Treiber
 - `config/presets.json`: Profile
+- `docs/`: die Webseite, je eine Datei für Englisch und Deutsch
 - `lang/`: alle Texte, eine Datei pro Sprache. Übersetzungen sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Tests: `powershell -ExecutionPolicy Bypass -File tests\Run-Tests.ps1`

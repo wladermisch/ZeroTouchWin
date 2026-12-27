@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+  <meta charset="utf-8" />
+  <title>ZeroTouchWin: Windows 11, set up cleanly</title>
+  <meta name="description" content="Free tool that installs Windows 11 almost on its own from a USB drive and cleans up existing PCs. Open source, no third-party scripts." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#16191D" />
+  <link rel="canonical" href="https://wladermisch.github.io/ZeroTouchWin/" />
+  <link rel="alternate" hreflang="en" href="https://wladermisch.github.io/ZeroTouchWin/" />
+  <link rel="alternate" hreflang="de" href="https://wladermisch.github.io/ZeroTouchWin/de/" />
+  <link rel="alternate" hreflang="x-default" href="https://wladermisch.github.io/ZeroTouchWin/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="ZeroTouchWin: Windows 11, set up cleanly" />
+  <meta property="og:description" content="Free tool that installs Windows 11 almost on its own from a USB drive and cleans up existing PCs. Open source, no third-party scripts." />
+  <meta property="og:url" content="https://wladermisch.github.io/ZeroTouchWin/" />
+  <meta property="og:image" content="https://wladermisch.github.io/ZeroTouchWin/images/social-en.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="images/icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/index.css" />
+  <link rel="stylesheet" href="css/tablet.css" />
+  <link rel="stylesheet" href="css/mobile.css" />
+  <link rel="stylesheet" href="css/site.css" />
+  <script src="js/main.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="page-container">
+    <header class="nav-container">
+      <a href="./" class="nav-brand"><img src="images/icon.svg" width="28" height="28" alt="" />ZeroTouchWin</a>
+      <nav class="nav-menu" id="menu" data-navigation aria-label="Main">
+        <a href="#new-pc" class="nav-link">New PC</a>
+        <a href="#this-pc" class="nav-link">This PC</a>
+        <a href="#faq" class="nav-link">Questions</a>
+        <a href="https://github.com/wladermisch/ZeroTouchWin" class="nav-link">GitHub</a>
+        <a href="de/" class="nav-link" lang="de" hreflang="de">Deutsch</a>
+      </nav>
+      <div class="button-group">
+        <a href="https://github.com/wladermisch/ZeroTouchWin/releases/latest" class="button primary compact">Download</a>
+        <button class="button ghost compact nav-hamburger" data-mobile-toggle aria-controls="menu" aria-expanded="false" aria-label="Menu">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section>
+        <div class="hero-head">
+          <h1>Windows&nbsp;11, set&nbsp;up&nbsp;cleanly</h1>
+          <div>
+            <p>Create a USB drive that installs Windows almost on its own. Or clean up the PC you are using right now.</p>
+            <div class="button-group">
+              <a href="https://github.com/wladermisch/ZeroTouchWin/releases/latest" class="button primary">Download for Windows 11</a>
+              <a href="https://github.com/wladermisch/ZeroTouchWin" class="button tertiary">Source code</a>
+            </div>
+            <p class="fine">Free and open source. Early version, please try it in a virtual machine first.</p>
+          </div>
+        </div>
+        <img class="window" src="images/program-en.webp" width="1028" height="749" alt="Main window of ZeroTouchWin with the list of apps to remove and the Recommended profile selected" />
+      </section>
+
+      <section id="new-pc">
+        <div class="heading">
+          <h2 class="no-top-margin">On a new PC, you do three things</h2>
+          <p class="lead">A wizard creates the USB drive or an ISO from Microsoft’s original Windows. After that it goes like this:</p>
+        </div>
+        <div class="flow-names" aria-hidden="true"><span>You</span><span>ZeroTouchWin</span></div>
+        <ol class="flow" role="list">
+          <li class="you"><div><span class="who">You</span><h3>Start from the drive and choose the partition</h3><p>Windows Setup only asks more if the PC has no stored licence.</p></div></li>
+          <li class="auto"><div><span class="who">ZeroTouchWin</span><h3>Windows is installed</h3><p>With storage and network drivers, region and keyboard already set.</p></div></li>
+          <li class="you"><div><span class="who">You</span><h3>Enter your name</h3><p>One small window also asks for the theme, the Start button and programs.</p></div></li>
+          <li class="auto"><div><span class="who">ZeroTouchWin</span><h3>Everything gets set up</h3><p>Advertising apps are removed, privacy settings applied and your programs installed. With NVIDIA or AMD hardware, the manufacturer’s program is included.</p></div></li>
+          <li class="you"><div><span class="who">You</span><h3>Set your password</h3><p>After the last restart. Then the PC is ready.</p></div></li>
+        </ol>
+      </section>
+
+      <section>
+        <div class="split">
+          <div>
+            <h2>Drivers are on board</h2>
+            <p class="lead">Some PCs show no drive during setup or have no Wi-Fi afterwards. That is why the wizard can add the right drivers.</p>
+            <ul>
+              <li><strong>No need to know your hardware.</strong> Common devices of recent years are preselected, so one drive works for many PCs.</li>
+              <li><strong>Search by name,</strong> for example AX211 or RTL8125, or enter a hardware ID.</li>
+              <li><strong>From Microsoft’s Update Catalog,</strong> each file is checked against its checksum.</li>
+            </ul>
+          </div>
+          <img class="window" src="images/drivers-en.webp" width="704" height="661" alt="Driver window with storage and Wi-Fi hardware to choose from" loading="lazy" />
+        </div>
+        <div class="split flip">
+          <div>
+            <h2>Good for handing over</h2>
+            <p class="lead">Setting up a PC for someone else? You prepare the drive, and the new owner enters their own name and password.</p>
+            <ul>
+              <li>No password is stored on the drive.</li>
+              <li>More than 90 programs to choose from, installed through winget.</li>
+              <li>Your selection can be saved as a file and reused.</li>
+            </ul>
+          </div>
+          <img class="window" src="images/welcome-en.webp" width="604" height="661" alt="Welcome window on the new PC asking for name, theme, Start button and programs" loading="lazy" />
+        </div>
+      </section>
+
+      <section id="this-pc">
+        <div class="heading">
+          <h2 class="no-top-margin">Clean up this PC</h2>
+          <p class="lead">Choose a profile, check the list, start. The preview shows every change without making it, and a tooltip explains each option.</p>
+        </div>
+        <table class="profiles">
+          <tbody>
+          <tr><th scope="row">Minimal</th><td>Only things you could also change by hand in Windows Settings.</td><td>17 actions</td></tr>
+          <tr><th scope="row">Recommended</th><td>Also turns off Bing and Store suggestions, reduces background services and removes more unneeded apps. Suits most PCs.</td><td>32 actions</td></tr>
+          <tr><th scope="row">Thorough</th><td>Also removes OneDrive, turns off hibernation, shows hidden files and blocks vendor software from the BIOS.</td><td>36 actions</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <div class="heading">
+          <h2 class="no-top-margin">Your PC should keep running for years</h2>
+        </div>
+        <div class="columns-text">
+          <div><h3>What stays untouched</h3><p>Defender, Windows Update, Edge, WebView2 and the Store. There is no registry cleaner.</p></div>
+          <div><h3>A way back</h3><p>A restore point is created before the first change to an existing PC. If that fails, nothing is changed.</p></div>
+          <div><h3>No third-party scripts</h3><p>ZeroTouchWin itself is readable PowerShell. It only downloads the programs you choose, plus drivers and tools from Microsoft and the hardware manufacturers.</p></div>
+          <div><h3>Original Windows</h3><p>Microsoft’s Windows image is not modified. The ISO is compared with Microsoft’s published checksums.</p></div>
+        </div>
+      </section>
+
+      <section id="faq">
+        <div class="heading"><h2 class="no-top-margin">Questions</h2></div>
+        <div class="accordion-container">
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">Why does Windows warn me when I start it?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>The files are not signed, because a certificate costs money. The complete source code is on GitHub, and each release lists the SHA256 checksum of the ZIP file.</p></div>
+          </details>
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">How well has it been tested?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>It is an early version. Automated tests run on Windows, and the automatic installation has been completed in a Hyper-V virtual machine. Drivers, USB drives and the NVIDIA and AMD programs have not yet been tested on real hardware. Try it in a virtual machine first and back up important data.</p></div>
+          </details>
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">Will my data be erased?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>Cleaning up a PC does not touch your personal files, but it can empty temporary files. Creating a USB drive erases that drive, after a confirmation. During installation you choose the partition yourself, and what is on it can be lost.</p></div>
+          </details>
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">Can I undo the changes?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>Settings yes: every old value is saved first. Removed apps do not come back automatically, but you can get them from the Microsoft Store again.</p></div>
+          </details>
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">Which PCs does the USB drive work with?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>PCs with UEFI that officially support Windows 11. The hardware check for TPM and Secure Boot stays in place. The drive needs at least 8 GB, better 16 GB.</p></div>
+          </details>
+          <details class="accordion-item" name="faq">
+            <summary class="accordion-toggle">Do I need a Windows licence?<span class="accordion-chevron" aria-hidden="true"></span></summary>
+            <div class="accordion-content"><p>Yes. ZeroTouchWin uses the original ISO from Microsoft and does not activate Windows. Many PCs already have a licence stored.</p></div>
+          </details>
+        </div>
+      </section>
+
+      <div class="get">
+        <div>
+          <h2>Get started</h2>
+          <a href="https://github.com/wladermisch/ZeroTouchWin/releases/latest" class="button primary">Download for Windows 11</a>
+        </div>
+        <ol>
+          <li>Download the ZIP file and extract all of it.</li>
+          <li>Double-click <code>Start.bat</code> and confirm the administrator prompt.</li>
+          <li>Clean up this PC or create a USB drive.</li>
+        </ol>
+      </div>
+    </main>
+    <footer class="footer">
+      <div class="footer-row">
+        <nav aria-label="Footer">
+          <a href="https://github.com/wladermisch/ZeroTouchWin/releases">All versions</a>
+          <a href="https://github.com/wladermisch/ZeroTouchWin/issues">Report a problem</a>
+          <a href="https://github.com/wladermisch/ZeroTouchWin/blob/main/LICENSE">MIT License</a>
+          <a href="https://github.com/wladermisch/ZeroTouchWin/blob/main/THIRD-PARTY-NOTICES.md">Third-party notices</a>
+        </nav>
+        <span>Based on <a href="https://launchkit.evilmartians.io">LaunchKit</a> by Evil Martians</span>
+      </div>
+      <p class="fine">ZeroTouchWin is not affiliated with Microsoft, NVIDIA or AMD.</p>
+    </footer>
+  </div>
+</body>
+</html>

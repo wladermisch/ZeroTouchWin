@@ -1,6 +1,6 @@
 # ZeroTouchWin
 
-**English** | [Deutsch](README.de.md)
+**English** | [Deutsch](README.de.md) | [Website](https://wladermisch.github.io/ZeroTouchWin/)
 
 Windows 11, set up cleanly: remove promotional apps, adjust privacy, customize the interface, install programs.
 On an existing PC, or automatically right after installing Windows.
@@ -134,6 +134,7 @@ Log, report and backup are stored in `%LOCALAPPDATA%\ZeroTouchWin`.
 - `config/actions.json`: all actions and their steps (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`, `flowlauncher`, `vendor`)
 - `config/drivers.json`: the hardware list for the drivers
 - `config/presets.json`: profiles
+- `docs/`: the website, English and German as one file each
 - `lang/`: all texts, one file per language. Translations are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Tests: `powershell -ExecutionPolicy Bypass -File tests\Run-Tests.ps1`

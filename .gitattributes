@@ -4,5 +4,6 @@
 *.xaml text eol=crlf
 # Nicht im Download-Paket
 /tests export-ignore
+/docs export-ignore
 /.github export-ignore
 .gitattributes export-ignore
