@@ -2,7 +2,7 @@
 .SYNOPSIS
     Räumt Windows 11 auf, richtet es ein und bereitet Sticks und ISOs für die automatische Installation vor.
 .PARAMETER Preset
-    Profil für den Lauf ohne Fenster: minimal oder empfohlen.
+    Profil für den Lauf ohne Fenster: minimal, empfohlen oder gruendlich.
 .PARAMETER DryRun
     Zeigt nur, was passieren würde (zusammen mit -Preset).
 .PARAMETER Undo
@@ -18,7 +18,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('minimal', 'empfohlen')][string]$Preset,
+    [ValidateSet('minimal', 'empfohlen', 'gruendlich')][string]$Preset,
     [switch]$DryRun,
     [switch]$Undo,
     [switch]$NoRestorePoint,
@@ -27,7 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Wizard', 'Welcome') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
 $headless = $Preset -or $Undo -or $FirstLogon -or $Resume
 
 function Show-ZtFatal {

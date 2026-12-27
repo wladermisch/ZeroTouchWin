@@ -7,6 +7,7 @@ function Initialize-ZtWizard {
     $wiz = $script:ZtWiz
     $script:ZtWizPage = 1
     $script:ZtWizResult = $null
+    $script:ZtWizCheck = @{ Job = $null; Status = 'none'; Text = '' }
     $actions = Get-ZtActions
     $wiz.Checks = Add-ZtActionList -Panel $wiz.SettingsList -Actions @($actions | Where-Object { $_.id -notlike 'prog-*' }) -OnClick { $script:ZtWiz.PresetHint.Text = 'Eigene Auswahl' }
     $programs = Add-ZtActionList -Panel $wiz.ProgramList -Actions @($actions | Where-Object { $_.id -like 'prog-*' })
@@ -27,8 +28,24 @@ function Initialize-ZtWizard {
         $dialog = New-Object Microsoft.Win32.OpenFileDialog
         $dialog.Title = 'Original-ISO von Windows 11 wählen'
         $dialog.Filter = 'ISO-Datei (*.iso)|*.iso'
-        if ($dialog.ShowDialog($script:ZtWiz.Window)) { $script:ZtWiz.IsoBox.Text = $dialog.FileName }
+        if ($dialog.ShowDialog($script:ZtWiz.Window)) { Set-ZtWizardIso $dialog.FileName }
     })
+    $wiz.DownloadButton.Add_Click({
+        try {
+            $file = Show-ZtDownload -Owner $script:ZtWiz.Window
+            if ($file) { Set-ZtWizardIso $file }
+        }
+        catch { $script:ZtWiz.ErrorText.Text = $_.Exception.Message }
+    })
+    $script:ZtWizTimer = New-Object Windows.Threading.DispatcherTimer
+    $script:ZtWizTimer.Interval = [TimeSpan]::FromMilliseconds(250)
+    $script:ZtWizTimer.Add_Tick({ Update-ZtWizardCheck })
+    $wiz.Window.Add_Closed({ $script:ZtWizTimer.Stop(); Stop-ZtIsoHash $script:ZtWizCheck.Job })
+    $wiz.LoadButton.Add_Click({
+        $settings = Open-ZtSettingsDialog $script:ZtWiz.Window
+        if ($settings) { Set-ZtWizardSettings $settings }
+    })
+    $wiz.SaveButton.Add_Click({ Save-ZtSettingsDialog -Owner $script:ZtWiz.Window -ActionIds (Get-ZtWizardSelection) -Setup (Get-ZtWizardSetup) })
     $wiz.CleanButton.Add_Click({
         $item = $script:ZtWiz.DriveBox.SelectedItem
         if (-not $item) { return }
@@ -39,6 +56,7 @@ function Initialize-ZtWizard {
     })
     $wiz.RecommendedButton.Add_Click({ Select-ZtWizardPreset 'empfohlen' })
     $wiz.MinimalButton.Add_Click({ Select-ZtWizardPreset 'minimal' })
+    $wiz.ThoroughButton.Add_Click({ Select-ZtWizardPreset 'gruendlich' })
     $wiz.BackButton.Add_Click({ Set-ZtWizardPage ($script:ZtWizPage - 1) })
     $wiz.NextButton.Add_Click({ Step-ZtWizard })
     Update-ZtWizardMedium
@@ -70,6 +88,65 @@ function Update-ZtDrives {
     else { 'Kein Installationsstick gefunden. Erstelle ihn zuerst mit dem Media Creation Tool von Microsoft und klicke dann auf „Aktualisieren“.' }
 }
 
+# --- Echtheit der ISO -------------------------------------------------------
+
+function Set-ZtWizardIso {
+    param([string]$Path)
+    Stop-ZtIsoHash $script:ZtWizCheck.Job
+    $script:ZtWiz.IsoBox.Text = $Path
+    $script:ZtWiz.ErrorText.Text = ''
+    $script:ZtWizCheck = @{ Job = (Start-ZtIsoHash $Path); Status = 'running'; Text = '' }
+    $script:ZtWiz.CheckProgress.Visibility = 'Visible'
+    $script:ZtWizTimer.Start()
+    Update-ZtWizardCheck
+}
+
+function Update-ZtWizardCheck {
+    $wiz = $script:ZtWiz
+    $check = $script:ZtWizCheck
+    $wiz.CheckText.Foreground = '#5A6472'
+    if (-not $check.Job.Done) {
+        $wiz.CheckProgress.Value = $check.Job.Percent
+        $wiz.CheckText.Text = "Prüfsumme wird berechnet: $($check.Job.Percent) %"
+        return
+    }
+    $script:ZtWizTimer.Stop()
+    $wiz.CheckProgress.Visibility = 'Collapsed'
+    $known = if ($check.Job.Hash) { Find-ZtKnownIso $check.Job.Hash }
+    if ($known) {
+        $check.Status = 'ok'
+        $check.Text = "Original von Microsoft ($(@($known.release, $known.language | Where-Object { $_ }) -join ', '))"
+        $wiz.CheckText.Text = "✓ $($check.Text)"
+        $wiz.CheckText.Foreground = '#18733B'
+    }
+    else {
+        $check.Status = 'unknown'
+        $check.Text = 'NICHT als Original bestätigt'
+        $reason = if ($check.Job.Error) { "Die Datei ließ sich nicht prüfen: $($check.Job.Error)" }
+        else { "Die Prüfsumme steht nicht in der Liste von Microsoft. Die ISO kann verändert, beschädigt oder eine andere Ausgabe sein.`nSHA256: $($check.Job.Hash)" }
+        $wiz.CheckText.Text = "⚠ Nicht als Original bestätigt. $reason"
+        $wiz.CheckText.Foreground = '#B42318'
+    }
+    Write-Zt "ISO $($wiz.IsoBox.Text): $($check.Text), SHA256 $($check.Job.Hash) $($check.Job.Error)"
+    Stop-ZtIsoHash $check.Job
+}
+
+function Confirm-ZtUnknownIso {
+    $text = "Diese ISO ist nicht als Original von Microsoft bestätigt.`n`nEine veränderte ISO kann Schadsoftware enthalten, die auf jedem damit installierten PC landet. Harmlos ist die Warnung bei ISOs aus dem Media Creation Tool, bei Insider- und Firmenversionen und bei älteren Ausgaben.`n`nTrotzdem mit dieser ISO weitermachen?"
+    return [Windows.MessageBox]::Show($script:ZtWiz.Window, $text, 'Vorsicht, ISO nicht bestätigt', 'YesNo', 'Warning', 'No') -eq 'Yes'
+}
+
+function Set-ZtWizardSettings {
+    param($Settings)
+    $wiz = $script:ZtWiz
+    foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = ($Settings.Actions -contains $key) }
+    if ($null -ne $Settings.AskUser) { $wiz.AskRadio.IsChecked = $Settings.AskUser; $wiz.FixedRadio.IsChecked = -not $Settings.AskUser }
+    foreach ($pair in @($wiz.EditionBox, $Settings.Edition), @($wiz.RegionBox, $Settings.Region)) {
+        foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
+    }
+    $wiz.PresetHint.Text = 'Auswahl aus der geladenen Datei'
+}
+
 function Select-ZtWizardPreset {
     param([string]$Id)
     $preset = Get-ZtPresets | Where-Object { $_.id -eq $Id }
@@ -87,7 +164,9 @@ function Set-ZtWizardPage {
     $wiz.StepText.Text = "Schritt $Page von 6"
     $wiz.StepTitle.Text = $script:ZtWizardTitles[$Page - 1]
     $wiz.ErrorText.Text = ''
-    $wiz.BackButton.Visibility = if ($Page -eq 1) { 'Hidden' } else { 'Visible' }
+    $wiz.BackButton.Visibility = if ($Page -eq 1) { 'Collapsed' } else { 'Visible' }
+    $wiz.LoadButton.Visibility = if ($Page -eq 1) { 'Visible' } else { 'Collapsed' }
+    $wiz.SaveButton.Visibility = if ($Page -eq 6) { 'Visible' } else { 'Collapsed' }
     $usb = [bool]$wiz.UsbRadio.IsChecked
     $wiz.NextButton.Content = if ($Page -lt 6) { 'Weiter' } elseif ($usb) { 'Stick erstellen' } else { 'ISO erstellen' }
     $wiz.ProgramHint.Text = if ($wiz.AskRadio.IsChecked) { 'Diese Programme sind am neuen PC vorausgewählt. Der Nutzer kann dort einzelne abwählen.' }
@@ -118,7 +197,7 @@ function Get-ZtWizardSummary {
     $ids = Get-ZtWizardSelection
     $programs = @(Get-ZtActions | Where-Object { $_.id -like 'prog-*' -and $ids -contains $_.id } | ForEach-Object { $_.title })
     $lines = @(
-        $(if ($wiz.UsbRadio.IsChecked) { "Medium: $($wiz.DriveBox.SelectedItem.Content)" } else { "Vorlage: $($wiz.IsoBox.Text)" })
+        $(if ($wiz.UsbRadio.IsChecked) { "Medium: $($wiz.DriveBox.SelectedItem.Content)" } else { "Vorlage: $($wiz.IsoBox.Text)`nPrüfung: $($script:ZtWizCheck.Text)" })
         "Windows: $($wiz.EditionBox.SelectedItem.Content), $($wiz.RegionBox.SelectedItem.Content)"
         $(if ($setup.Computer) { "PC-Name: $($setup.Computer)" } else { 'PC-Name: zufällig' })
         $(if ($setup.AskUser) { 'Konto: wird am neuen PC gefragt' } else { "Konto: $($setup.User)" })
@@ -136,7 +215,15 @@ function Test-ZtWizardPage {
     switch ($script:ZtWizPage) {
         1 {
             if ($wiz.UsbRadio.IsChecked -and -not $wiz.DriveBox.SelectedItem) { throw 'Bitte zuerst einen Installationsstick auswählen.' }
-            if ($wiz.IsoRadio.IsChecked -and -not $wiz.IsoBox.Text) { throw 'Bitte zuerst eine Windows-11-ISO auswählen.' }
+            if (-not $wiz.IsoRadio.IsChecked) { return }
+            if (-not $wiz.IsoBox.Text) { throw 'Bitte zuerst eine Windows-11-ISO auswählen.' }
+            switch ($script:ZtWizCheck.Status) {
+                'running' { throw 'Die ISO wird noch geprüft. Bitte einen Moment warten.' }
+                'unknown' {
+                    if (-not (Confirm-ZtUnknownIso)) { throw 'Bitte eine Original-ISO wählen oder bei Microsoft herunterladen.' }
+                    $script:ZtWizCheck.Status = 'accepted'
+                }
+            }
         }
         2 { Assert-ZtComputerName $wiz.ComputerBox.Text.Trim() }
         3 {

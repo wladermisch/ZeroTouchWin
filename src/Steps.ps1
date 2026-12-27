@@ -17,6 +17,10 @@ function Invoke-ZtStep {
         'task' { return Invoke-ZtTaskStep $Step }
         'appx' { return Invoke-ZtAppxStep $Step }
         'winget' { return Invoke-ZtWingetStep $Step }
+        'onedrive' { return Invoke-ZtOneDriveStep }
+        'hibernate' { return Invoke-ZtHibernateStep }
+        'temp' { return Invoke-ZtTempStep }
+        'wallpaper' { return Invoke-ZtWallpaperStep }
         default { throw "Unbekannte Schrittart: $($Step.type)" }
     }
 }
@@ -149,4 +153,124 @@ function Invoke-ZtWingetStep {
         -1978335135 { return 'unchanged' } # 0x8A150061: bereits installiert
         default { throw ('winget meldet Fehler 0x{0:X8} bei {1}' -f $code, $Step.id) }
     }
+}
+
+# --- OneDrive ---------------------------------------------------------------
+
+function Test-ZtOneDriveInUse {
+    return [bool](Get-ChildItem 'HKCU:\Software\Microsoft\OneDrive\Accounts' -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('UserFolder') })
+}
+
+function Test-ZtOneDriveInstalled {
+    foreach ($file in "$env:LOCALAPPDATA\Microsoft\OneDrive\OneDrive.exe", "$env:ProgramFiles\Microsoft OneDrive\OneDrive.exe", "${env:ProgramFiles(x86)}\Microsoft OneDrive\OneDrive.exe") {
+        if (Test-Path -LiteralPath $file) { return $true }
+    }
+    return $false
+}
+
+# Deinstallationsbefehle, wie sie OneDrive selbst in Windows einträgt.
+function Get-ZtOneDriveUninstaller {
+    foreach ($root in 'HKCU:\Software', 'HKLM:\SOFTWARE', 'HKLM:\SOFTWARE\WOW6432Node') {
+        $entry = Get-ItemProperty "$root\Microsoft\Windows\CurrentVersion\Uninstall\OneDriveSetup.exe" -ErrorAction SilentlyContinue
+        if ($entry -and $entry.UninstallString -match '^\s*"?([^"]+?\.exe)"?\s*(.*)$') {
+            [pscustomobject]@{ File = $Matches[1]; Arguments = $Matches[2].Trim() }
+        }
+    }
+}
+
+function Invoke-ZtOneDriveStep {
+    if (Test-ZtOneDriveInUse) {
+        throw 'OneDrive ist mit einem Konto verbunden und bleibt deshalb. Bitte zuerst in OneDrive „Verknüpfung dieses PCs aufheben“ wählen und prüfen, ob alle Dateien auf dem PC liegen.'
+    }
+    # Windows richtet OneDrive erst bei der ersten Anmeldung ein. Ohne diesen Eintrag käme es wieder.
+    $run = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run'
+    $planned = (Get-ZtRegValue -Path $run -Name 'OneDriveSetup').Exists
+    if ($planned) { Remove-ZtRegValue -Path $run -Name 'OneDriveSetup' }
+    Get-Process OneDriveSetup -ErrorAction SilentlyContinue | Wait-Process -Timeout 180 -ErrorAction SilentlyContinue
+    if (-not (Test-ZtOneDriveInstalled)) { return $(if ($planned) { 'ok' } else { 'unchanged' }) }
+
+    Get-Process OneDrive -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    foreach ($uninstaller in @(Get-ZtOneDriveUninstaller)) {
+        # Das Programm liegt teils im Benutzerordner und läuft hier mit Adminrechten.
+        $signature = Get-AuthenticodeSignature -LiteralPath $uninstaller.File -ErrorAction Stop
+        if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "Das Deinstallationsprogramm ist nicht von Microsoft signiert: $($uninstaller.File)"
+        }
+        $process = Start-Process -FilePath $uninstaller.File -ArgumentList $uninstaller.Arguments -WindowStyle Hidden -PassThru
+        if (-not $process.WaitForExit(300000)) { throw 'Die Deinstallation von OneDrive dauert zu lange.' }
+    }
+    for ($i = 0; $i -lt 30 -and (Test-ZtOneDriveInstalled); $i++) { Start-Sleep -Seconds 1 }
+    if (Test-ZtOneDriveInstalled) { throw 'OneDrive ließ sich nicht entfernen.' }
+    return 'ok'
+}
+
+# --- System -----------------------------------------------------------------
+
+function Test-ZtBattery { return [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue) }
+
+function Set-ZtHibernate {
+    param([bool]$On)
+    $null = & "$env:SystemRoot\System32\powercfg.exe" /hibernate $(if ($On) { 'on' } else { 'off' })
+    if ($LASTEXITCODE -ne 0) { throw "powercfg meldet Fehler $LASTEXITCODE." }
+}
+
+function Invoke-ZtHibernateStep {
+    if (Test-ZtBattery) { Write-Zt '    Gerät mit Akku, der Ruhezustand bleibt an.'; return 'unchanged' }
+    $before = Get-ZtRegValue -Path 'HKLM\SYSTEM\CurrentControlSet\Control\Power' -Name 'HibernateEnabled'
+    # Fehlt der Wert, unterstützt das Gerät den Ruhezustand nicht, etwa eine VM.
+    if (-not $before.Exists -or $before.Value -eq 0) { return 'unchanged' }
+    Add-ZtBackup ([pscustomobject]@{ type = 'hibernate'; name = 'Ruhezustand' })
+    Set-ZtHibernate $false
+    return 'ok'
+}
+
+function Get-ZtTempFolders { return @([IO.Path]::GetTempPath(), "$env:SystemRoot\Temp") }
+
+function Invoke-ZtTempStep {
+    $limit = (Get-Date).AddHours(-24)
+    $removed = 0
+    foreach ($folder in Get-ZtTempFolders) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue)) {
+            # Verknüpfte Ordner zeigen woanders hin, deren Inhalt gehört nicht zu Temp.
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ($item.LastWriteTime -gt $limit) { continue }
+            if ($item.PSIsContainer -and (Get-ChildItem -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue |
+                    Where-Object { $_.LastWriteTime -gt $limit } | Select-Object -First 1)) { continue }
+            # .NET folgt Verknüpfungen beim Löschen nicht, Remove-Item in PowerShell 5.1 unter Umständen schon.
+            try {
+                if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName, $true) } else { [IO.File]::Delete($item.FullName) }
+                $removed++
+            }
+            catch { continue } # In Benutzung oder geschützt: bleibt einfach liegen.
+        }
+    }
+    Write-Zt "    $removed Einträge gelöscht."
+    return $(if ($removed) { 'ok' } else { 'unchanged' })
+}
+
+function Set-ZtWallpaper {
+    param([string]$File)
+    if (-not ('Zt.Desktop' -as [type])) {
+        Add-Type -Namespace Zt -Name Desktop -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint param, string value, uint flags);'
+    }
+    if (-not [Zt.Desktop]::SystemParametersInfo(20, 0, $File, 3)) { throw 'Das Hintergrundbild ließ sich nicht setzen.' }
+}
+
+# Nur wenn der Desktop gerade Blickpunkt zeigt. Ein eigenes Bild bleibt.
+function Invoke-ZtWallpaperStep {
+    $path = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers'
+    $before = Get-ZtRegValue -Path $path -Name 'BackgroundType'
+    if (-not $before.Exists -or $before.Value -ne 3) { return 'unchanged' }
+    $light = Get-ZtRegValue -Path 'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name 'SystemUsesLightTheme'
+    $file = "$env:SystemRoot\Web\Wallpaper\Windows\$(if ($light.Exists -and $light.Value -eq 0) { 'img19.jpg' } else { 'img0.jpg' })"
+    if (-not (Test-Path -LiteralPath $file)) { $file = "$env:SystemRoot\Web\Wallpaper\Windows\img0.jpg" }
+    Set-ZtWallpaper $file
+    # Bewusst nach dem Setzen gesichert: Erst dann gibt es etwas zurückzunehmen.
+    Add-ZtBackup ([pscustomobject]@{
+        type = 'registry'; path = $path; name = 'BackgroundType'; before = $before
+        after = [pscustomobject]@{ Kind = 'DWord'; Value = 0 }; createdKeys = @()
+    })
+    Set-ZtRegValue -Path $path -Name 'BackgroundType' -Kind DWord -Value 0
+    return 'ok'
 }

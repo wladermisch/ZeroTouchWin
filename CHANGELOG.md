@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.2.0
+
+- Prüfsumme der ISO wird mit den Werten von Microsoft verglichen, mit Warnung bei Abweichung
+- Windows-ISO lässt sich im Programm über die offizielle Seite von Microsoft herunterladen
+- Einstellungen speichern und laden
+- Neues Profil „Gründlich“
+- Neue Aktionen: OneDrive entfernen, Standort, Store-Vorschläge, Begleit-Apps, Windows-Blickpunkt, versteckte Dateien,
+  Spielmodus, lange Pfade, Ruhezustand, Dienste, temporäre Dateien
+
 ## 0.1.0
 
 Erste Version.

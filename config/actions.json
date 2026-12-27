@@ -239,6 +239,18 @@
       ]
     },
     {
+      "id": "app-onedrive",
+      "category": "Vorinstallierte Apps entfernen",
+      "title": "OneDrive",
+      "description": "Deinstalliert OneDrive. Ist schon ein Konto verbunden, bleibt es zum Schutz deiner Dateien erhalten.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "onedrive"
+        }
+      ]
+    },
+    {
       "id": "priv-vorschlaege",
       "category": "Werbung und Datenschutz",
       "title": "Werbung und Vorschläge in Windows abschalten",
@@ -599,6 +611,54 @@
       ]
     },
     {
+      "id": "priv-standort",
+      "category": "Werbung und Datenschutz",
+      "title": "Standort abschalten",
+      "description": "Wetter, Karten und automatische Zeitzone kennen den Standort nicht mehr. In den Einstellungen wieder einschaltbar.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location",
+          "name": "Value",
+          "kind": "String",
+          "value": "Deny"
+        }
+      ]
+    },
+    {
+      "id": "priv-storesuche",
+      "category": "Werbung und Datenschutz",
+      "title": "Store-Vorschläge in der Suche abschalten",
+      "description": "Die Windows-Suche schlägt keine Apps aus dem Microsoft Store mehr vor.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\SearchSettings",
+          "name": "IsStoreSuggestionsEnabled",
+          "kind": "DWord",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "priv-geraeteapps",
+      "category": "Werbung und Datenschutz",
+      "title": "Begleit-Apps von Geräten blockieren",
+      "description": "Beim Anstecken von Monitor, Maus und Co. kommt keine Hersteller-App ungefragt dazu. Treiber sind nicht betroffen.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+          "name": "PreventDeviceMetadataFromNetwork",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
       "id": "ui-dateiendungen",
       "category": "Oberfläche und Bedienung",
       "title": "Dateiendungen anzeigen",
@@ -792,6 +852,137 @@
           "name": "Flags",
           "kind": "String",
           "value": "506"
+        }
+      ]
+    },
+    {
+      "id": "ui-spotlight",
+      "category": "Oberfläche und Bedienung",
+      "title": "Windows-Blickpunkt abschalten",
+      "description": "Normales Hintergrundbild statt wechselnder Bilder mit Werbung, auf Desktop und Sperrbildschirm.",
+      "source": "Win11Debloat",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+          "name": "DisableSpotlightCollectionOnDesktop",
+          "kind": "DWord",
+          "value": 1
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "RotatingLockScreenEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+          "name": "RotatingLockScreenOverlayEnabled",
+          "kind": "DWord",
+          "value": 0
+        },
+        {
+          "type": "wallpaper"
+        }
+      ]
+    },
+    {
+      "id": "ui-versteckt",
+      "category": "Oberfläche und Bedienung",
+      "title": "Versteckte Dateien anzeigen",
+      "description": "Eher für Fortgeschrittene. Geschützte Systemdateien bleiben ausgeblendet.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+          "name": "Hidden",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "sys-spielmodus",
+      "category": "System",
+      "title": "Spielmodus einschalten",
+      "description": "Windows bevorzugt Spiele, während sie laufen.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\GameBar",
+          "name": "AllowAutoGameMode",
+          "kind": "DWord",
+          "value": 1
+        },
+        {
+          "type": "registry",
+          "path": "HKCU\\Software\\Microsoft\\GameBar",
+          "name": "AutoGameModeEnabled",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "sys-langepfade",
+      "category": "System",
+      "title": "Lange Dateipfade erlauben",
+      "description": "Programme dürfen Pfade mit mehr als 260 Zeichen nutzen.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "registry",
+          "path": "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem",
+          "name": "LongPathsEnabled",
+          "kind": "DWord",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "sys-ruhezustand",
+      "category": "System",
+      "title": "Ruhezustand abschalten",
+      "description": "Spart mehrere GB und schaltet den Schnellstart ab. Geräte mit Akku werden übersprungen, dort schützt er vor Datenverlust.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "hibernate"
+        }
+      ]
+    },
+    {
+      "id": "sys-dienste",
+      "category": "System",
+      "title": "Unwichtige Dienste nur bei Bedarf starten",
+      "description": "Stellt Kartendienst und Speicherdienst von automatisch auf manuell.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "service",
+          "name": "MapsBroker",
+          "startup": "Manual"
+        },
+        {
+          "type": "service",
+          "name": "StorSvc",
+          "startup": "Manual"
+        }
+      ]
+    },
+    {
+      "id": "sys-temp",
+      "category": "System",
+      "title": "Temporäre Dateien löschen",
+      "description": "Leert die Temp-Ordner. Dateien der letzten 24 Stunden und Dateien in Benutzung bleiben.",
+      "source": "WinUtil",
+      "steps": [
+        {
+          "type": "temp"
         }
       ]
     },

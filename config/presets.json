@@ -42,6 +42,45 @@
         "ui-suche",
         "ui-taskansicht"
       ]
+    },
+    {
+      "id": "gruendlich",
+      "title": "Gründlich",
+      "description": "Zusätzlich ohne OneDrive, Standort und Blickpunkt, mit dunklem Design. Für alle, die es schlank mögen.",
+      "actions": [
+        "app-werbung",
+        "app-bing",
+        "app-solitaire",
+        "app-feedback",
+        "priv-vorschlaege",
+        "priv-telemetrie",
+        "priv-bing",
+        "ui-dateiendungen",
+        "app-clipchamp",
+        "app-copilot",
+        "app-office",
+        "app-powerautomate",
+        "priv-telemetriedienst",
+        "priv-recall",
+        "priv-uebermittlung",
+        "priv-wpbt",
+        "ui-dieserpc",
+        "ui-taskende",
+        "ui-widgets",
+        "ui-suche",
+        "ui-taskansicht",
+        "app-onedrive",
+        "priv-standort",
+        "priv-storesuche",
+        "priv-geraeteapps",
+        "ui-dunkel",
+        "ui-spotlight",
+        "sys-spielmodus",
+        "sys-langepfade",
+        "sys-ruhezustand",
+        "sys-dienste",
+        "sys-temp"
+      ]
     }
   ]
 }

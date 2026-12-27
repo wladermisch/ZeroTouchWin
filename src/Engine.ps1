@@ -109,6 +109,10 @@ function Get-ZtStepText {
         'task' { return "Aufgabe deaktivieren: $($Step.path)$($Step.name)" }
         'appx' { return "App entfernen: $($Step.name)" }
         'winget' { return "Installieren: $($Step.id)" }
+        'onedrive' { return 'OneDrive deinstallieren, falls kein Konto verbunden ist' }
+        'hibernate' { return 'Ruhezustand abschalten, außer bei Geräten mit Akku' }
+        'temp' { return 'Temp-Ordner leeren, außer Dateien der letzten 24 Stunden' }
+        'wallpaper' { return 'Standardbild setzen, falls der Desktop Blickpunkt zeigt' }
     }
 }
 
@@ -148,6 +152,10 @@ function Invoke-ZtUndo {
                 'task' {
                     $null = Enable-ScheduledTask -TaskPath $entry.path -TaskName $entry.name -ErrorAction Stop
                     Write-Zt "Aufgabe wieder aktiv: $($entry.name)" -Percent $percent
+                }
+                'hibernate' {
+                    Set-ZtHibernate $true
+                    Write-Zt 'Ruhezustand wieder an.' -Percent $percent
                 }
                 'appx' { $apps += $entry.name }
             }

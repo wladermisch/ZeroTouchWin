@@ -12,8 +12,9 @@ function Test-That {
     catch { $script:failures += $Name; Write-Host "  FEHLT $Name`n        $($_.Exception.Message)" -ForegroundColor Red }
 }
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
+function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
@@ -80,7 +81,7 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
     }
 }
 Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
-    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)') }
+    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)') }
     foreach ($window in $files.Keys) {
         [xml]$xaml = (Get-Content (Join-Path $root "ui/$window.xaml") -Raw -Encoding UTF8).Replace('<!--STYLES-->', (Get-Content (Join-Path $root 'ui/Styles.xml') -Raw -Encoding UTF8))
         $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
@@ -104,6 +105,7 @@ Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
                 'task' { Assert ($s.name -and $s.path.EndsWith('\')) $a.id }
                 'appx' { Assert $s.name $a.id }
                 'winget' { Assert ($s.id -match '^[A-Za-z0-9.+_-]+$') $a.id }
+                { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper' } { Assert (Get-ZtStepText $s) $a.id }
                 default { throw "Unbekannte Schrittart in $($a.id)" }
             }
         }
@@ -249,6 +251,90 @@ Test-That 'Zwei Läufe hintereinander behalten beide Berichte' {
     Use-Actions $null
 }
 
+Write-Host 'Neue Schritte, Einstellungen, ISO-Prüfung'
+Test-That 'OneDrive bleibt, solange ein Konto verbunden ist' {
+    function Test-ZtOneDriveInUse { $true }
+    Assert-Throws { Invoke-ZtOneDriveStep } 'Mit Konto entfernt'
+    function Test-ZtOneDriveInUse { $false }
+    function Test-ZtOneDriveInstalled { $false }
+    Set-ZtRegValue -Path $key -Name 'x' -Kind DWord -Value 1
+    function Get-ZtRegValue { param($Path, $Name) [pscustomobject]@{ Exists = $true; Kind = 'String'; Value = 'x' } }
+    function Remove-ZtRegValue { param($Path, $Name) $script:removedRun = $Name }
+    Assert ((Invoke-ZtOneDriveStep) -eq 'ok' -and $script:removedRun -eq 'OneDriveSetup') 'Geplante Einrichtung nicht gestoppt'
+}
+Test-That 'Ruhezustand: aus und zurück, Geräte mit Akku und VMs bleiben unverändert' {
+    $script:hib = 1; $script:akku = $false; $script:hibExists = $true
+    function Test-ZtBattery { $script:akku }
+    function Set-ZtHibernate { param([bool]$On) $script:hib = [int]$On }
+    function Get-ZtRegValue { param($Path, $Name) [pscustomobject]@{ Exists = $script:hibExists; Kind = 'DWord'; Value = $script:hib } }
+    Use-Actions @(New-Action 'h' @([pscustomobject]@{ type = 'hibernate' }))
+    $null = Invoke-ZtRun -ActionIds 'h' -NoRestorePoint
+    Assert ($script:hib -eq 0) 'nicht abgeschaltet'
+    $null = Invoke-ZtUndo
+    Assert ($script:hib -eq 1) 'nicht zurückgesetzt'
+    $script:akku = $true
+    Assert ((Invoke-ZtHibernateStep) -eq 'unchanged' -and $script:hib -eq 1) 'Akku'
+    $script:akku = $false; $script:hibExists = $false
+    Assert ((Invoke-ZtHibernateStep) -eq 'unchanged') 'VM'
+    Use-Actions $null
+}
+Test-That 'Temp: löscht nur Altes und folgt keinen Verknüpfungen' {
+    $temp = Join-Path $data 'temp'; $outside = Join-Path $data 'wichtig'
+    foreach ($d in "$temp/alt", "$temp/gemischt", $outside) { $null = New-Item -ItemType Directory -Force $d }
+    foreach ($f in "$temp/alt/a.txt", "$temp/alt.txt", "$temp/neu.txt", "$temp/gemischt/neu.txt", "$outside/bleibt.txt") { 'x' | Set-Content $f }
+    $linkType = if ($onWindows) { 'Junction' } else { 'SymbolicLink' }
+    $null = New-Item -ItemType $linkType -Path "$temp/alt/link" -Target $outside
+    $null = New-Item -ItemType $linkType -Path "$temp/link" -Target $outside
+    $old = (Get-Date).AddDays(-3)
+    foreach ($f in "$outside/bleibt.txt", "$temp/alt/a.txt", "$temp/alt.txt") { (Get-Item $f).LastWriteTime = $old }
+    foreach ($d in $outside, "$temp/alt", "$temp/gemischt") { [IO.Directory]::SetLastWriteTime($d, $old) }
+    # Auch die Verknüpfung im alten Ordner muss alt sein, sonst bliebe er schon deshalb liegen.
+    $link = Get-Item "$temp/alt/link" -Force
+    if ($onWindows) { $link.LastWriteTime = $old }
+    [IO.Directory]::SetLastWriteTime("$temp/alt", $old)
+    function Get-ZtTempFolders { $temp }
+    $null = Invoke-ZtTempStep
+    Assert (Test-Path "$outside/bleibt.txt") 'Datei außerhalb von Temp gelöscht!'
+    Assert (-not (Test-Path "$temp/alt.txt")) 'Alte Datei noch da'
+    if ($onWindows) { Assert (-not (Test-Path "$temp/alt")) 'Alter Ordner noch da' }
+    Assert ((Test-Path "$temp/neu.txt") -and (Test-Path "$temp/gemischt/neu.txt") -and (Test-Path "$temp/link")) 'Zu viel gelöscht'
+}
+Test-That 'Einstellungen speichern und laden, fremde Dateien ablehnen' {
+    $file = Join-Path $data 'einstellungen.json'
+    $s = [pscustomobject]@{ AskUser = $true; User = 'Geheim'; Computer = 'PC-Geheim'; Edition = 'pro'; Region = 'de-DE' }
+    Export-ZtSettings -Path $file -ActionIds 'prog-vlc', 'ui-dunkel' -Setup $s
+    Assert ((Get-Content $file -Raw) -notmatch 'Geheim') 'Namen gehören nicht in die Datei'
+    $r = Import-ZtSettings $file
+    Assert ((@($r.Actions | Sort-Object) -join ',') -eq 'prog-vlc,ui-dunkel' -and $r.AskUser -eq $true -and $r.Edition -eq 'pro' -and $r.Region -eq 'de-DE' -and $r.Unknown.Count -eq 0)
+    Export-ZtSettings -Path $file -ActionIds @()
+    Assert (@((Import-ZtSettings $file).Actions).Count -eq 0) 'leer'
+    '{"format":"ZeroTouchWin-Einstellungen","version":1,"actions":["ui-dunkel","boese"],"setup":{"edition":"x","region":"y"}}' | Set-Content $file
+    $r = Import-ZtSettings $file
+    Assert ((@($r.Actions) -join ',') -eq 'ui-dunkel' -and (@($r.Unknown) -join ',') -eq 'boese' -and -not $r.Edition -and -not $r.Region)
+    foreach ($bad in '{"actions":[]}', 'kein json', '[]') { $bad | Set-Content $file; Assert-Throws { Import-ZtSettings $file } $bad }
+}
+Test-That 'Prüfsummen: Liste vollständig, Berechnung stimmt, neue Werte werden gemerkt' {
+    $known = @(Get-ZtKnownIsos)
+    Assert ($known.Count -eq 76 -and (@($known.sha256) | Select-Object -Unique).Count -eq 76) $known.Count
+    foreach ($k in $known) { Assert ($k.sha256 -cmatch '^[0-9A-F]{64}$' -and $k.language -and $k.release) $k.language }
+    $file = Join-Path $data 'test.iso'
+    $bytes = New-Object byte[] 9000001; (New-Object Random 1).NextBytes($bytes); [IO.File]::WriteAllBytes($file, $bytes)
+    $job = Start-ZtIsoHash $file
+    $end = (Get-Date).AddSeconds(30)
+    while (-not $job.Done -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 20 }
+    Stop-ZtIsoHash $job
+    Assert ($job.Hash -eq (Get-FileHash $file).Hash -and $job.Percent -eq 100) "$($job.Hash) $($job.Error)"
+    Assert (-not (Find-ZtKnownIso $job.Hash)) 'Unbekannte ISO als Original erkannt'
+    Add-ZtKnownIsos @(ConvertFrom-ZtHashTable ('{"release":"27H2","rows":[["German 64-bit","' + $job.Hash.ToLower() + '"],["x","kurz"]]}'))
+    $hit = Find-ZtKnownIso $job.Hash
+    Assert ($hit.language -eq 'German' -and $hit.release -eq '27H2')
+    Remove-Item (Join-Path $data 'iso-hashes.json')
+}
+Test-That 'Nur https-Adressen von Microsoft gelten als Microsoft' {
+    foreach ($u in 'https://www.microsoft.com/x', 'https://software.download.prss.microsoft.com/a.iso', 'https://microsoft.com/') { Assert (Test-ZtMicrosoftUrl $u) $u }
+    foreach ($u in 'http://www.microsoft.com/', 'https://microsoft.com.boese.de/', 'https://xmicrosoft.com/', 'https://microsoft.com@boese.de/', '') { Assert (-not (Test-ZtMicrosoftUrl $u)) $u }
+}
+
 Write-Host 'Installationsmedium'
 $setup = [pscustomobject]@{ User = 'Max Müller'; Computer = 'PC-Max'; Edition = 'pro'; Region = 'de-DE' }
 $media = Join-Path $data 'medium'
@@ -261,7 +347,6 @@ function New-TestMedia {
     }
     [IO.File]::WriteAllText((Join-Path $media 'sources/lang.ini'), "[Available UI Languages]`r`nde-DE = 3`r`n`r`n[Fallback Languages]`r`nde-DE = en-us`r`n")
 }
-function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
 Test-That 'Medium wird erkannt: Architektur, Sprache, Windows 11' {
     New-TestMedia
@@ -438,7 +523,20 @@ if ($onWindows) {
         $wiz.IsoRadio.IsChecked = $true
         Step-ZtWizard
         Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Ohne ISO darf es nicht weitergehen'
-        $wiz.IsoBox.Text = 'C:\x.iso'; Step-ZtWizard
+        # Falsche ISO: Warnung, Ablehnen hält an, Zustimmen geht weiter.
+        $fake = Join-Path $data 'falsch.iso'; 'kein Windows' | Set-Content $fake
+        Set-ZtWizardIso $fake
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1) 'Während der Prüfung darf es nicht weitergehen'
+        while (-not $script:ZtWizCheck.Job.Done) { Start-Sleep -Milliseconds 20 }
+        Update-ZtWizardCheck
+        Assert ($script:ZtWizCheck.Status -eq 'unknown' -and $wiz.CheckText.Text -match 'Nicht als Original') $wiz.CheckText.Text
+        $script:asked = 0
+        function Confirm-ZtUnknownIso { $script:asked++; return $script:asked -gt 1 }
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Abgelehnt'
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 2 -and $script:asked -eq 2) 'Zugestimmt'
         $wiz.ComputerBox.Text = 'falsch falsch'; Step-ZtWizard
         Assert ($script:ZtWizPage -eq 2 -and $wiz.ErrorText.Text) 'PC-Name'
         $wiz.ComputerBox.Text = ''; Step-ZtWizard
@@ -466,6 +564,22 @@ if ($onWindows) {
         Assert ($r.User -eq 'Anna Müller' -and ($r.Actions -join ',') -eq 'app-bing,ui-links,prog-vlc') ($r.Actions -join ',')
     }
     if ($env:GITHUB_ACTIONS) {
+        Test-That 'Downloadfenster: Microsofts Seite öffnet sich, Prüfsummen werden gelesen' {
+            Initialize-ZtDownload
+            $script:ZtDl.Window.Show()
+            $end = (Get-Date).AddSeconds(60)
+            while (-not $script:ZtDlState.Hashes -and -not $script:ZtDlState.Error -and (Get-Date) -lt $end) {
+                $script:ZtDl.Window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ContextIdle)
+                Start-Sleep -Milliseconds 50
+            }
+            $learned = if ($script:ZtDlState.Hashes) { @((Read-ZtJson (Join-Path $data 'iso-hashes.json')).isos) } else { @() }
+            $title = $script:ZtDlWeb.CoreWebView2.DocumentTitle
+            $missing = @($learned | Where-Object { $h = $_.sha256; -not (Read-ZtJson (Join-Path $root 'config/iso-hashes.json')).isos.Where({ $_.sha256 -eq $h }) })
+            Write-Host "        Seite: $title, Werte: $($learned.Count), Ausgabe: $(@($learned.release)[0]), nicht in der Liste: $($missing.Count)"
+            $script:ZtDl.Window.Close()
+            Assert ($title -and -not $script:ZtDlState.Error) $script:ZtDlState.Error
+            Assert ($learned.Count -ge 30) 'Keine Prüfsummen gelesen'
+        }
         Test-That 'Konto anlegen und Hilfskonto löschen (nur auf dem Testserver)' {
             New-ZtUserAccount -Name 'Zt Test'
             Assert (Test-ZtUserExists 'Zt Test')

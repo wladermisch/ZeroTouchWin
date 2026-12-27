@@ -3,7 +3,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Erste Version (0.1):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.2):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
@@ -21,7 +21,8 @@ Vom eigenen PC wird dabei nichts übernommen. Die Auswahl wird für den nächste
 **Stick:** Zuerst mit dem Media Creation Tool von Microsoft einen normalen Windows-11-Stick erstellen.
 Er wird nicht formatiert und lässt sich im Assistenten wieder zurückverwandeln.
 
-**ISO:** Eine Original-ISO von Microsoft wählen. ZeroTouchWin erstellt daraus eine neue Datei.
+**ISO:** Eine Original-ISO von Microsoft wählen oder über „Bei Microsoft herunterladen“ direkt im Programm laden.
+ZeroTouchWin erstellt daraus eine neue Datei.
 Das dafür nötige Werkzeug `oscdimg` lädt es direkt von Microsoft und prüft die Prüfsumme.
 Bitte keine fertigen Windows-ISOs weitergeben, das erlaubt die Lizenz von Microsoft nicht.
 
@@ -40,9 +41,22 @@ Das neue Konto ist Administrator.
 
 > **Achtung:** Beim Wählen der Partition können Daten gelöscht werden. ZeroTouchWin wählt nie selbst eine Festplatte aus.
 
+### Prüfung der ISO
+
+Nach der Auswahl vergleicht ZeroTouchWin die Prüfsumme (SHA256) mit den Werten, die Microsoft auf seiner
+Downloadseite veröffentlicht. Passt sie nicht, erscheint eine Warnung, du kannst aber weitermachen.
+
+- Enthalten sind die x64-ISOs von 25H2 und 26H2 in allen 38 Sprachen. Beim Öffnen der Downloadseite im Programm
+  kommen die dort gezeigten Werte neuerer Ausgaben dazu.
+- Für ISOs und Sticks aus dem Media Creation Tool veröffentlicht Microsoft keine Prüfsumme. Solche ISOs lösen die Warnung
+  aus, obwohl sie in Ordnung sein können.
+
 ## Diesen PC aufräumen
 
 Profil wählen, Auswahl prüfen, starten. „Nur Vorschau“ zeigt alles, ohne etwas zu ändern.
+
+Über „Speichern“ und „Laden“ lässt sich die Auswahl als Datei sichern und weitergeben, auch im Assistenten.
+Benutzer- und PC-Name stehen nicht darin.
 
 Ohne Fenster:
 
@@ -52,7 +66,7 @@ powershell -ExecutionPolicy Bypass -File .\ZeroTouchWin.ps1 -Preset empfohlen -D
 
 | Option | Wirkung |
 |---|---|
-| `-Preset minimal` oder `empfohlen` | Profil ohne Fenster ausführen |
+| `-Preset minimal`, `empfohlen` oder `gruendlich` | Profil ohne Fenster ausführen |
 | `-DryRun` | Nur Vorschau |
 | `-Undo` | Einstellungen des letzten Laufs zurücksetzen |
 | `-NoRestorePoint` | Keinen Wiederherstellungspunkt anlegen |
@@ -63,7 +77,8 @@ Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgesc
 
 - Vor dem Lauf auf einem bestehenden PC entsteht ein Wiederherstellungspunkt. Klappt das nicht, wird nichts verändert.
 - Jeder alte Wert wird vor der Änderung gespeichert und lässt sich zurücksetzen.
-- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget) und `oscdimg` von Microsoft.
+- Es werden keine fremden Skripte nachgeladen. Aus dem Internet kommen nur gewählte Programme (winget), `oscdimg`
+  und für das Downloadfenster der Browserbaustein WebView2, beide von Microsoft und mit geprüfter Prüfsumme.
 - Auf dem Stick und in der ISO steht kein Passwort.
 - Das Windows-Abbild von Microsoft bleibt unverändert, die Hardwareprüfung (TPM, Secure Boot) ebenfalls.
 - Defender, Windows Update, Edge, WebView2 und der Store bleiben erhalten. Es gibt keinen Registry-Cleaner.
@@ -75,11 +90,12 @@ Protokoll, Bericht und Sicherung liegen in `%LOCALAPPDATA%\ZeroTouchWin`.
 - Nur Windows 11. Das angemeldete Konto muss Administrator sein.
 - Einstellungen der Oberfläche gelten nur für das angemeldete Konto, Apps werden für alle Konten entfernt.
 - Entfernte Apps kommen beim Zurücksetzen nicht automatisch wieder, sondern über den Microsoft Store.
+- Gelöschte temporäre Dateien und OneDrive kommen beim Zurücksetzen nicht wieder.
 - Große Windows-Updates können Apps oder Einstellungen zurückbringen.
 
 ## Anpassen
 
-- `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`)
+- `config/actions.json`: alle Aktionen mit ihren Schritten (`registry`, `service`, `task`, `appx`, `winget`, `onedrive`, `hibernate`, `temp`, `wallpaper`)
 - `config/presets.json`: Profile
 
 Tests: `powershell -ExecutionPolicy Bypass -File tests\Run-Tests.ps1`

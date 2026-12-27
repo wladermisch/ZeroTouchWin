@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ZeroTouchWin" Width="1080" Height="780" MinWidth="880" MinHeight="600"
+        Title="ZeroTouchWin" Width="1080" Height="860" MinWidth="880" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="#F4F6F8" FontFamily="Segoe UI" FontSize="13">
   <Window.Resources>
     <!--STYLES-->
@@ -29,7 +29,13 @@
         <TextBlock Text="Diesen PC aufräumen" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
         <Button Name="RecommendedButton" Content="Empfohlen" Margin="0,0,0,6"/>
         <Button Name="MinimalButton" Content="Minimal" Margin="0,0,0,6"/>
-        <Button Name="ClearButton" Content="Auswahl leeren" Margin="0,0,0,8"/>
+        <Button Name="ThoroughButton" Content="Gründlich" Margin="0,0,0,6"/>
+        <Button Name="ClearButton" Content="Auswahl leeren" Margin="0,0,0,6"/>
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Button Name="LoadButton" Content="Laden ..." ToolTip="Einstellungen aus einer Datei laden"/>
+          <Button Name="SaveButton" Grid.Column="2" Content="Speichern ..." ToolTip="Einstellungen in einer Datei speichern"/>
+        </Grid>
         <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,16"/>
 
         <CheckBox Name="RestoreCheck" IsChecked="True" Content="Wiederherstellungspunkt" Margin="0,0,0,8"/>

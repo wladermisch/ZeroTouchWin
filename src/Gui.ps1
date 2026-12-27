@@ -172,6 +172,15 @@ function Initialize-ZtWindow {
 
     $ui.MinimalButton.Add_Click({ Select-ZtPreset 'minimal' })
     $ui.RecommendedButton.Add_Click({ Select-ZtPreset 'empfohlen' })
+    $ui.ThoroughButton.Add_Click({ Select-ZtPreset 'gruendlich' })
+    $ui.SaveButton.Add_Click({ Save-ZtSettingsDialog -Owner $script:ZtUi.Window -ActionIds (Get-ZtSelection) })
+    $ui.LoadButton.Add_Click({
+        $settings = Open-ZtSettingsDialog $script:ZtUi.Window
+        if (-not $settings) { return }
+        foreach ($key in $script:ZtUi.Checks.Keys) { $script:ZtUi.Checks[$key].IsChecked = ($settings.Actions -contains $key) }
+        $script:ZtUi.PresetHint.Text = 'Auswahl aus der geladenen Datei'
+        Update-ZtCount
+    })
     $ui.ClearButton.Add_Click({
         foreach ($check in $script:ZtUi.Checks.Values) { $check.IsChecked = $false }
         $script:ZtUi.PresetHint.Text = 'Eigene Auswahl'

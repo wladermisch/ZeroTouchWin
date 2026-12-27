@@ -1,6 +1,6 @@
 ﻿# Protokoll, Ereignisse, Systemprüfungen und Registry-Zugriff.
 
-$script:ZtVersion = '0.1.0'
+$script:ZtVersion = '0.2.0'
 
 function Initialize-Zt {
     param(
