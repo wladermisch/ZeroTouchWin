@@ -2,6 +2,8 @@
 # Das Windows-Abbild selbst (install.wim/esd) bleibt immer unverändert.
 
 $script:ZtPayloadName = 'ZeroTouchWin'
+# Vorläufiges Konto, wenn der Name erst am neuen PC gefragt wird. Es wird danach gelöscht.
+$script:ZtSetupAccount = 'Einrichtung'
 $script:ZtAnswerBackup = 'autounattend.xml.vor-zerotouchwin'
 
 # Öffentliche Installationsschlüssel von Microsoft. Sie wählen nur die Edition aus und aktivieren nichts.
@@ -20,22 +22,30 @@ $script:ZtRegions = [ordered]@{
 
 # --- Eingaben prüfen --------------------------------------------------------
 
-function Assert-ZtSetup {
-    param([Parameter(Mandatory)]$Setup)
-    $user = [string]$Setup.User
+function Assert-ZtUserName {
+    param([string]$User)
     if ($user -ne $user.Trim() -or $user.Length -lt 1 -or $user.Length -gt 20 -or $user -match '[/\\\[\]:;|=,+*?<>"%@&]' -or $user.EndsWith('.')) {
         throw 'Der Benutzername muss 1 bis 20 Zeichen haben und darf keine Sonderzeichen wie / \ : * ? " < > | % & enthalten.'
     }
     if ($user -in 'Administrator', 'Gast', 'Guest', 'DefaultAccount', 'System', 'None', 'WDAGUtilityAccount', 'Network Service', 'Local Service') {
         throw "Der Benutzername $user ist von Windows reserviert."
     }
-    $computer = [string]$Setup.Computer
+}
+
+function Assert-ZtComputerName {
+    param([string]$Computer)
     if ($computer) {
         if ($computer -notmatch '^(?!-)[A-Za-z0-9-]{1,15}(?<!-)$' -or $computer -match '^\d+$') {
             throw 'Der PC-Name darf höchstens 15 Buchstaben, Ziffern und Bindestriche haben und nicht nur aus Ziffern bestehen.'
         }
-        if ($computer -eq $user) { throw 'PC-Name und Benutzername müssen verschieden sein.' }
     }
+}
+
+function Assert-ZtSetup {
+    param([Parameter(Mandatory)]$Setup)
+    Assert-ZtUserName $Setup.User
+    Assert-ZtComputerName $Setup.Computer
+    if ($Setup.Computer -eq $Setup.User) { throw 'PC-Name und Benutzername müssen verschieden sein.' }
     if (-not $script:ZtEditions.Contains([string]$Setup.Edition)) { throw "Unbekannte Edition: $($Setup.Edition)" }
     if (-not $script:ZtRegions.Contains([string]$Setup.Region)) { throw "Unbekannte Region: $($Setup.Region)" }
 }
@@ -182,7 +192,7 @@ $peLanguage
 # --- Auf das Medium schreiben -----------------------------------------------
 
 function Add-ZtToMedia {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][string[]]$ActionIds)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds)
     $media = Get-ZtMediaInfo $Path
     $xml = New-ZtAnswerFile -Setup $Setup -Media $media
     $null = [xml]$xml # Bricht ab, bevor eine kaputte Datei auf dem Medium landet.
@@ -203,7 +213,7 @@ function Add-ZtToMedia {
     foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'ui', 'LICENSE', 'THIRD-PARTY-NOTICES.md') {
         Copy-Item -LiteralPath (Join-Path $script:ZtRoot $item) -Destination $payload -Recurse -ErrorAction Stop
     }
-    $plan = [pscustomobject]@{ version = 1; user = $Setup.User; actions = @($ActionIds) } | ConvertTo-Json
+    $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds) } | ConvertTo-Json
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $payload 'unattend.json'), $plan, $utf8)
     # Die Antwortdatei zuletzt: Ein halb beschriebener Stick startet so keine Automatik.

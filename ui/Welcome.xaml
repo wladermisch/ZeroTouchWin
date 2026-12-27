@@ -1,0 +1,37 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Willkommen" Width="620" Height="700" MinWidth="520" MinHeight="520" WindowStartupLocation="CenterScreen" Topmost="True"
+        Background="#F4F6F8" FontFamily="Segoe UI" FontSize="14" Foreground="#1B1F24">
+  <Window.Resources>
+    <!--STYLES-->
+  </Window.Resources>
+  <DockPanel Margin="32,26,32,26">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+      <TextBlock Text="Willkommen an deinem neuen PC" FontSize="25" FontWeight="SemiBold"/>
+      <TextBlock Text="Nur kurz ein paar Angaben, danach richtet sich alles von selbst ein." Foreground="#5A6472" TextWrapping="Wrap" Margin="0,4,0,0"/>
+    </StackPanel>
+    <Button Name="DoneButton" DockPanel.Dock="Bottom" Content="PC einrichten" IsDefault="True" Background="#0B6BCB" Foreground="#FFFFFF" BorderBrush="#0B6BCB" FontWeight="SemiBold" FontSize="15" Margin="0,16,0,0"/>
+    <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="#B42318" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,10,0">
+        <TextBlock Text="Wie heißt du?" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBox Name="NameBox" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
+        <TextBlock Text="So heißt dein Benutzerkonto. Dein Passwort legst du ganz am Ende fest." Foreground="#5A6472" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
+        <TextBlock Text="Design" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+          <RadioButton Name="LightRadio" GroupName="Theme" Content="Hell" IsChecked="True" Margin="0,0,28,0"/>
+          <RadioButton Name="DarkRadio" GroupName="Theme" Content="Dunkel"/>
+        </StackPanel>
+        <TextBlock Text="Startknopf" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+          <RadioButton Name="CenterRadio" GroupName="Taskbar" Content="In der Mitte" IsChecked="True" Margin="0,0,28,0"/>
+          <RadioButton Name="LeftRadio" GroupName="Taskbar" Content="Links, wie bei Windows 10"/>
+        </StackPanel>
+        <StackPanel Name="ProgramPanel">
+          <TextBlock Text="Diese Programme installieren" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <StackPanel Name="ProgramList"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

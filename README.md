@@ -9,13 +9,15 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 
 1. ZIP-Datei vollständig entpacken.
 2. `Start.bat` doppelklicken und die Administratorabfrage bestätigen.
-3. Links das Ziel wählen: diesen PC aufräumen, Installationsstick ergänzen oder neue ISO erstellen.
+3. Diesen PC aufräumen oder über „Stick oder ISO erstellen“ den Assistenten öffnen.
 
 ## Automatische Installation
 
-**Stick:** Mit dem Media Creation Tool von Microsoft einen normalen Windows-11-Stick erstellen,
-in ZeroTouchWin „Installationsstick ergänzen“ wählen, fertig. Der Stick wird nicht formatiert
-und lässt sich über „Vom Stick entfernen“ zurückverwandeln.
+Der Assistent führt in sechs Schritten durch Medium, Windows, Benutzerkonto, Einstellungen und Programme.
+Vom eigenen PC wird dabei nichts übernommen. Die Auswahl wird für den nächsten Stick gemerkt.
+
+**Stick:** Zuerst mit dem Media Creation Tool von Microsoft einen normalen Windows-11-Stick erstellen.
+Er wird nicht formatiert und lässt sich im Assistenten wieder zurückverwandeln.
 
 **ISO:** Eine Original-ISO von Microsoft wählen. ZeroTouchWin erstellt daraus eine neue Datei.
 Das dafür nötige Werkzeug `oscdimg` lädt es direkt von Microsoft und prüft die Prüfsumme.
@@ -25,9 +27,14 @@ Ablauf am neuen PC:
 
 1. Vom Stick oder der ISO starten und **Partition wählen**. Mehr fragt das Setup nicht, außer nach
    Schlüssel oder Edition, wenn „Automatisch“ gewählt ist und der PC keine Lizenz gespeichert hat.
-2. Nach der ersten Anmeldung läuft die gewählte Einrichtung. Fenster nicht schließen, Stick bis dahin stecken lassen.
-3. Der PC startet neu, danach legst du dein Passwort fest.
-4. Ein kurzer Nachlauf entfernt nachgeladene Apps und installiert Programme, für die vorher das Internet fehlte.
+2. Ein kurzes Willkommensfenster fragt nach Name, Design, Startknopf und Programmen. Danach startet der PC neu.
+   Mit einem festen Namen aus dem Assistenten entfällt dieser Schritt.
+3. Die gewählte Einrichtung läuft. Fenster nicht schließen, Stick bis dahin stecken lassen.
+4. Der PC startet neu, danach legt der Nutzer sein Passwort fest.
+5. Ein kurzer Nachlauf entfernt nachgeladene Apps und installiert Programme, für die vorher das Internet fehlte.
+
+Für das Willkommensfenster gibt es kurz ein Hilfskonto namens „Einrichtung“. Es wird danach samt Profil gelöscht.
+Das neue Konto ist Administrator.
 
 > **Achtung:** Beim Wählen der Partition können Daten gelöscht werden. ZeroTouchWin wählt nie selbst eine Festplatte aus.
 

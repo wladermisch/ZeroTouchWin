@@ -28,8 +28,10 @@ function Set-ZtPending {
     [IO.File]::WriteAllText((Get-ZtPendingPath), $json, (New-Object Text.UTF8Encoding $false))
 }
 
+function Test-ZtResumeTask { return [bool](Get-ScheduledTask -TaskName $script:ZtTaskName -ErrorAction SilentlyContinue) }
+
 function Register-ZtResume {
-    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    param([string]$User = [Security.Principal.WindowsIdentity]::GetCurrent().Name)
     $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Normal -File `"$(Join-Path $script:ZtRoot 'ZeroTouchWin.ps1')`" -Resume"
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
@@ -54,8 +56,27 @@ function Invoke-ZtPrograms {
     return @($result.Results | Where-Object { $_.Status -eq 'failed' } | ForEach-Object { $_.Id })
 }
 
+# Fragt Name und Wünsche ab, legt das Konto an und startet neu. Alles Weitere läuft danach
+# im neuen Konto, damit Einstellungen und Programme auch wirklich dort landen.
+function Invoke-ZtUserSetup {
+    param($Plan)
+    if (-not (Test-ZtResumeTask)) { Register-ZtResume }
+    Write-Zt 'Warte auf Angaben im Willkommensfenster ...'
+    $answer = Show-ZtWelcome -ActionIds @($Plan.actions)
+    New-ZtUserAccount -Name $answer.User
+    $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; actions = @($answer.Actions) } | ConvertTo-Json
+    [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), $json, (New-Object Text.UTF8Encoding $false))
+    Register-ZtResume -User "$env:COMPUTERNAME\$($answer.User)"
+    Set-ZtAutoLogon -User $answer.User
+    Disable-ZtSetupAccount -Name $env:USERNAME
+    Write-Zt "Konto $($answer.User) ist angelegt. Kurzer Neustart, danach geht es von selbst weiter." -Level ok
+    Restart-ZtComputer -Seconds 5
+}
+
 function Invoke-ZtFirstLogon {
     $plan = Read-ZtJson (Join-Path $script:ZtRoot 'unattend.json')
+    if ($plan.askUser) { Invoke-ZtUserSetup $plan; return }
+    Remove-ZtSetupAccount -Name $plan.setupAccount
     $ids = @($plan.actions)
     $programs = @($ids | Where-Object { $_ -like 'prog-*' })
     $settings = @($ids | Where-Object { $_ -notlike 'prog-*' })
@@ -64,7 +85,7 @@ function Invoke-ZtFirstLogon {
 
     # Zuerst vormerken: Stürzt der PC ab oder startet neu, geht es bei der nächsten Anmeldung weiter.
     Set-ZtPending -ActionIds $ids -Attempt 0 -AccountOpen $true
-    Register-ZtResume
+    if (-not (Test-ZtResumeTask)) { Register-ZtResume }
     if ($settings.Count) { $null = Invoke-ZtRun -ActionIds $settings -NoRestorePoint }
     $missing = @(Invoke-ZtPrograms -ActionIds $programs -WaitMinutes 5)
 
@@ -76,6 +97,8 @@ function Invoke-ZtFirstLogon {
 }
 
 function Invoke-ZtResume {
+    # Ohne vorgemerkte Schritte hat die eigentliche Einrichtung noch gar nicht begonnen.
+    if (-not (Test-Path -LiteralPath (Get-ZtPendingPath))) { Invoke-ZtFirstLogon; return }
     $pending = Read-ZtJson (Get-ZtPendingPath)
     $attempt = [int]$pending.attempt + 1
     $ids = @($pending.actions)
@@ -109,6 +132,7 @@ function Complete-ZtAccount {
     Set-ZtRegValue -Path $winlogon -Name 'AutoAdminLogon' -Kind String -Value '0'
     Remove-ZtRegValue -Path $winlogon -Name 'AutoLogonCount'
     Remove-ZtRegValue -Path $winlogon -Name 'DefaultPassword'
+    Remove-ZtRegValue -Path 'HKLM\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Name 'DisablePrivacyExperience'
     # Von der Antwortdatei angelegte Konten müssten ihr Passwort sonst alle 42 Tage ändern.
     $null = & "$env:SystemRoot\System32\net.exe" accounts /maxpwage:unlimited
     if ($LASTEXITCODE -ne 0) { Write-Zt 'Der Ablauf des Passworts ließ sich nicht abschalten.' -Level warn }
@@ -116,4 +140,7 @@ function Complete-ZtAccount {
     if ($LASTEXITCODE -ne 0) { Write-Zt 'Bitte lege in den Einstellungen selbst ein Passwort fest.' -Level warn }
 }
 
-function Restart-ZtComputer { $null = & "$env:SystemRoot\System32\shutdown.exe" /r /t 30 }
+function Restart-ZtComputer {
+    param([int]$Seconds = 30)
+    $null = & "$env:SystemRoot\System32\shutdown.exe" /r /t $Seconds
+}

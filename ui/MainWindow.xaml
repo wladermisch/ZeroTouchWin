@@ -3,28 +3,7 @@
         Title="ZeroTouchWin" Width="1080" Height="780" MinWidth="880" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="#F4F6F8" FontFamily="Segoe UI" FontSize="13">
   <Window.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#1B1F24"/>
-      <Setter Property="BorderBrush" Value="#C5CCD5"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="14,8"/>
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.85"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#1B1F24"/></Trigger>
-              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value="0.45"/></Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
+    <!--STYLES-->
   </Window.Resources>
   <Grid Margin="20">
     <Grid.ColumnDefinitions>
@@ -44,46 +23,18 @@
         <TextBlock Text="ZeroTouchWin" FontSize="26" FontWeight="SemiBold" Foreground="#1B1F24"/>
         <TextBlock Text="Windows 11, sauber eingerichtet" Foreground="#5A6472" Margin="0,0,0,16"/>
 
-        <TextBlock Text="Ziel" FontWeight="SemiBold" Margin="0,0,0,6"/>
-        <RadioButton Name="TargetPc" GroupName="Target" IsChecked="True" Content="Diesen PC aufräumen" Margin="0,0,0,6"/>
-        <RadioButton Name="TargetUsb" GroupName="Target" Content="Installationsstick ergänzen" Margin="0,0,0,6"/>
-        <RadioButton Name="TargetIso" GroupName="Target" Content="Neue ISO erstellen" Margin="0,0,0,16"/>
+        <Button Name="WizardButton" Content="Stick oder ISO erstellen ..." Background="#E8F1FB" BorderBrush="#0B6BCB" Margin="0,0,0,4"/>
+        <TextBlock Text="Installiert Windows auf anderen PCs automatisch und sauber." TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,20"/>
 
-        <TextBlock Text="Auswahl" FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock Text="Diesen PC aufräumen" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8"/>
         <Button Name="RecommendedButton" Content="Empfohlen" Margin="0,0,0,6"/>
         <Button Name="MinimalButton" Content="Minimal" Margin="0,0,0,6"/>
         <Button Name="ClearButton" Content="Auswahl leeren" Margin="0,0,0,8"/>
         <TextBlock Name="PresetHint" TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,16"/>
 
-        <StackPanel Name="PcPanel">
-          <CheckBox Name="RestoreCheck" IsChecked="True" Content="Wiederherstellungspunkt" Margin="0,0,0,8"/>
-          <CheckBox Name="DryRunCheck" Content="Nur Vorschau" Margin="0,0,0,16"/>
-          <Button Name="UndoButton" Content="Letzten Lauf zurücksetzen"/>
-        </StackPanel>
-
-        <StackPanel Name="SetupPanel" Visibility="Collapsed">
-          <StackPanel Name="UsbPanel" Visibility="Collapsed" Margin="0,0,0,12">
-            <TextBlock Text="Installationsstick" FontWeight="SemiBold" Margin="0,0,0,4"/>
-            <ComboBox Name="DriveBox" Padding="6" Margin="0,0,0,4"/>
-            <TextBlock Name="DriveHint" TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,6"/>
-            <Button Name="RefreshButton" Content="Laufwerke aktualisieren" Margin="0,0,0,6"/>
-            <Button Name="CleanButton" Content="Vom Stick entfernen"/>
-          </StackPanel>
-          <StackPanel Name="IsoPanel" Visibility="Collapsed" Margin="0,0,0,12">
-            <TextBlock Text="Original-ISO von Microsoft" FontWeight="SemiBold" Margin="0,0,0,4"/>
-            <TextBox Name="IsoBox" IsReadOnly="True" Padding="4" Margin="0,0,0,6"/>
-            <Button Name="IsoButton" Content="ISO auswählen"/>
-          </StackPanel>
-          <TextBlock Text="Benutzername" FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <TextBox Name="UserBox" MaxLength="20" Padding="4" Margin="0,0,0,4"/>
-          <TextBlock Text="Das Passwort legst du nach der Installation am PC selbst fest." TextWrapping="Wrap" Foreground="#5A6472" Margin="0,0,0,10"/>
-          <TextBlock Text="PC-Name (leer = zufällig)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <TextBox Name="ComputerBox" MaxLength="15" Padding="4" Margin="0,0,0,10"/>
-          <TextBlock Text="Edition" FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <ComboBox Name="EditionBox" Padding="6" Margin="0,0,0,10"/>
-          <TextBlock Text="Region und Tastatur" FontWeight="SemiBold" Margin="0,0,0,4"/>
-          <ComboBox Name="RegionBox" Padding="6"/>
-        </StackPanel>
+        <CheckBox Name="RestoreCheck" IsChecked="True" Content="Wiederherstellungspunkt" Margin="0,0,0,8"/>
+        <CheckBox Name="DryRunCheck" Content="Nur Vorschau" Margin="0,0,0,16"/>
+        <Button Name="UndoButton" Content="Letzten Lauf zurücksetzen"/>
       </StackPanel>
     </ScrollViewer>
 

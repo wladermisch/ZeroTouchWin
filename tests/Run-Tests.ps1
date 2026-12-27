@@ -13,7 +13,7 @@ function Test-That {
 }
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
@@ -80,12 +80,15 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
     }
 }
 Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
-    [xml]$xaml = Get-Content (Join-Path $root 'ui/MainWindow.xaml') -Raw -Encoding UTF8
-    $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
-    $code = Get-Content (Join-Path $root 'src/Gui.ps1') -Raw -Encoding UTF8
-    foreach ($m in [regex]::Matches($code, '(?i)(?:\$|:)(?:Zt)?ui\.(\w+)')) {
-        $n = $m.Groups[1].Value
-        Assert ($n -in 'Window', 'Checks' -or $names -contains $n) "Fehlt im XAML: $n"
+    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)') }
+    foreach ($window in $files.Keys) {
+        [xml]$xaml = (Get-Content (Join-Path $root "ui/$window.xaml") -Raw -Encoding UTF8).Replace('<!--STYLES-->', (Get-Content (Join-Path $root 'ui/Styles.xml') -Raw -Encoding UTF8))
+        $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
+        $code = Get-Content (Join-Path $root "src/$($files[$window][0]).ps1") -Raw -Encoding UTF8
+        foreach ($m in [regex]::Matches($code, "$($files[$window][1])\.(\w+)")) {
+            $n = $m.Groups[1].Value
+            Assert ($n -in 'Window', 'Checks' -or $names -contains $n) "Fehlt in $window.xaml: $n"
+        }
     }
 }
 
@@ -322,12 +325,14 @@ function Invoke-ZtRun {
     [pscustomobject]@{ Results = @($ActionIds | ForEach-Object { [pscustomobject]@{ Id = $_; Status = $(if ($script:broken -contains $_) { 'failed' } else { 'ok' }) } }) }
 }
 function Wait-ZtInternet { param($Minutes) return $script:online }
-function Register-ZtResume { $script:taskOn = $true }
+function Register-ZtResume { param($User) $script:taskOn = $true; $script:taskUser = $User }
+function Test-ZtResumeTask { return $script:taskOn }
 function Unregister-ScheduledTask { param($TaskName, $Confirm, $ErrorAction) $script:taskOn = $false }
 function Complete-ZtAccount { $script:account++ }
-function Restart-ZtComputer { $script:restarts++ }
+function Restart-ZtComputer { param($Seconds) $script:restarts++ }
 function Start-FirstLogon {
-    $script:ran = @(); $script:account = 0; $script:restarts = 0
+    $script:ran = @(); $script:account = 0; $script:restarts = 0; $script:taskOn = $false
+    Remove-Item (Get-ZtPendingPath) -ErrorAction SilentlyContinue
     '{"version":1,"user":"x","actions":["app-bing","ui-dunkel","prog-vlc","prog-7zip"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
     Invoke-ZtFirstLogon
 }
@@ -358,6 +363,23 @@ Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlosse
     Set-ZtPending -ActionIds 'app-bing' -Attempt 0 -AccountOpen $true
     Invoke-ZtResume
     Assert ($script:account -eq 1)
+}
+Test-That 'Name wird am PC gefragt: erst Konto anlegen, dann im neuen Konto einrichten' {
+    $script:steps = @(); $script:ran = @(); $script:account = 0; $script:restarts = 0; $script:taskOn = $false; $script:online = $true
+    function Show-ZtWelcome { param($ActionIds) $script:steps += 'frage'; [pscustomobject]@{ User = 'Anna'; Actions = @('app-bing', 'ui-links', 'prog-vlc') } }
+    function New-ZtUserAccount { param($Name) $script:steps += "neu:$Name" }
+    function Set-ZtAutoLogon { param($User) $script:steps += "auto:$User" }
+    function Disable-ZtSetupAccount { param($Name) $script:steps += 'sperren' }
+    function Remove-ZtSetupAccount { param($Name) $script:steps += 'weg' }
+    Remove-Item (Get-ZtPendingPath) -ErrorAction SilentlyContinue
+    '{"version":1,"askUser":true,"user":"Einrichtung","setupAccount":"","actions":["app-bing","ui-dunkel","prog-vlc","prog-7zip"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
+    Invoke-ZtFirstLogon
+    Assert (($script:steps -join ',') -eq 'frage,neu:Anna,auto:Anna,sperren') ($script:steps -join ',')
+    Assert ($script:ran.Count -eq 0 -and $script:account -eq 0 -and $script:restarts -eq 1) 'Im Hilfskonto darf nichts eingerichtet werden'
+    Assert ($script:taskUser -like '*\Anna') $script:taskUser
+    Invoke-ZtResume
+    Assert (($script:ran -join ',') -eq 'app-bing,ui-links,prog-vlc') ($script:ran -join ',')
+    Assert ($script:steps[-1] -eq 'weg' -and $script:account -eq 1 -and $script:restarts -eq 2)
 }
 $script:ZtRoot = $realRoot
 Set-Item function:Invoke-ZtRun $realRun
@@ -399,12 +421,53 @@ if ($onWindows -and (Test-ZtAdmin)) {
 if ($onWindows) {
     Write-Host 'Fenster (nur Windows)'
     Test-That 'Fenster lädt, Profile setzen die Auswahl' {
-        $script:ZtUi = Import-ZtWindow
-        Add-ZtActionList $script:ZtUi
-        $script:ZtUi.TargetIso.IsChecked = $true
-        Update-ZtTarget
-        Assert ([string]$script:ZtUi.IsoPanel.Visibility -eq 'Visible' -and [string]$script:ZtUi.PcPanel.Visibility -eq 'Collapsed') 'Zielwechsel'
+        Initialize-ZtWindow
         foreach ($p in Get-ZtPresets) { Select-ZtPreset $p.id; Assert ((Get-ZtSelection).Count -eq @($p.actions).Count) $p.id }
+    }
+    Test-That 'Assistent: prüft jede Seite, merkt sich die Auswahl' {
+        Initialize-ZtWizard
+        $wiz = $script:ZtWiz
+        $wiz.IsoRadio.IsChecked = $true
+        Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text) 'Ohne ISO darf es nicht weitergehen'
+        $wiz.IsoBox.Text = 'C:\x.iso'; Step-ZtWizard
+        $wiz.ComputerBox.Text = 'falsch falsch'; Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 2 -and $wiz.ErrorText.Text) 'PC-Name'
+        $wiz.ComputerBox.Text = ''; Step-ZtWizard
+        $wiz.FixedRadio.IsChecked = $true; Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 3 -and $wiz.ErrorText.Text) 'Leerer Name'
+        $wiz.AskRadio.IsChecked = $true; Step-ZtWizard; Step-ZtWizard
+        $wiz.Checks['prog-vlc'].IsChecked = $true; Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 6 -and $wiz.SummaryText.Text -match 'VLC' -and $wiz.SummaryText.Text -match 'gefragt') $wiz.SummaryText.Text
+        Assert ((Get-ZtWizardSetup).User -eq 'Einrichtung')
+        $wiz.EditionBox.SelectedIndex = 2
+        Export-ZtWizardChoices
+        Initialize-ZtWizard
+        Assert ($script:ZtWiz.Checks['prog-vlc'].IsChecked -and $script:ZtWiz.EditionBox.SelectedItem.Tag -eq 'pro' -and $script:ZtWiz.AskRadio.IsChecked) 'Auswahl nicht gemerkt'
+    }
+    Test-That 'Willkommensfenster: prüft den Namen und übernimmt die Wünsche' {
+        Initialize-ZtWelcome -ActionIds 'app-bing', 'ui-dunkel', 'prog-vlc', 'prog-7zip'
+        $welcome = $script:ZtWelcome
+        Assert $welcome.DarkRadio.IsChecked 'Vorauswahl'
+        Assert-Throws { Read-ZtWelcome } 'Leerer Name'
+        $welcome.NameBox.Text = $env:USERNAME
+        Assert-Throws { Read-ZtWelcome } 'Vorhandener Name'
+        $welcome.NameBox.Text = 'Anna Müller'
+        $welcome.LightRadio.IsChecked = $true; $welcome.LeftRadio.IsChecked = $true; $welcome.Checks['prog-7zip'].IsChecked = $false
+        $r = Read-ZtWelcome
+        Assert ($r.User -eq 'Anna Müller' -and ($r.Actions -join ',') -eq 'app-bing,ui-links,prog-vlc') ($r.Actions -join ',')
+    }
+    if ($env:GITHUB_ACTIONS) {
+        Test-That 'Konto anlegen und Hilfskonto löschen (nur auf dem Testserver)' {
+            New-ZtUserAccount -Name 'Zt Test'
+            Assert (Test-ZtUserExists 'Zt Test')
+            Assert (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -like '*\Zt Test' }).Count -eq 1) 'Administrator'
+            Remove-LocalUser -Name 'Zt Test'
+            New-ZtUserAccount -Name $script:ZtSetupAccount
+            Disable-ZtSetupAccount -Name $script:ZtSetupAccount
+            Remove-ZtSetupAccount -Name $script:ZtSetupAccount
+            Assert (-not (Test-ZtUserExists $script:ZtSetupAccount)) 'Hilfskonto noch da'
+        }
     }
     Remove-Item "HKCU:\Software\ZeroTouchWinTest_$PID" -Recurse -Force -ErrorAction SilentlyContinue
 }
