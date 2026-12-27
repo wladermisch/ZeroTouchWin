@@ -174,11 +174,11 @@ function Invoke-ZtFlowLauncherStep {
 # und gestartet wird nur, was der Hersteller selbst signiert hat.
 $script:ZtVendors = @{
     nvidia = @{
-        Name = 'NVIDIA App'; Page = 'https://www.nvidia.com/en-us/software/nvidia-app/'; Signer = 'O=NVIDIA Corporation'
+        Name = 'NVIDIA App'; Installed = '^NVIDIA App\b'; Page = 'https://www.nvidia.com/en-us/software/nvidia-app/'; Signer = 'O=NVIDIA Corporation'
         Link = 'https://us\.download\.nvidia\.com/nvapp/client/[\d.]+/{0}/NVIDIA_app_v[\d.]+_{0}\.exe'; Arguments = '-s -noreboot -noeula -nofinish'
     }
     amd    = @{
-        Name = 'AMD Software'; Page = 'https://www.amd.com/en/support/download/drivers.html'; Signer = 'O="?Advanced Micro Devices'
+        Name = 'AMD Software'; Installed = '^AMD (Software|Chipset Software)'; Page = 'https://www.amd.com/en/support/download/drivers.html'; Signer = 'O="?Advanced Micro Devices'
         Link = 'https://drivers\.amd\.com/drivers/installer/[\w./-]+minimalsetup[\w.-]+_web\.exe'; Arguments = '-INSTALL'
     }
 }
@@ -195,9 +195,8 @@ function Test-ZtVendorHardware {
 
 function Test-ZtVendorInstalled {
     param([string]$Vendor)
-    if ($Vendor -eq 'nvidia') { return Test-Path -LiteralPath "$env:ProgramFiles\NVIDIA Corporation\NVIDIA app\CEF\NVIDIA app.exe" }
     $entries = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue)
-    return @($entries | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match '^AMD (Software|Chipset Software)' }).Count -gt 0
+    return @($entries | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match $script:ZtVendors[$Vendor].Installed }).Count -gt 0
 }
 
 function Save-ZtVendorSetup {
@@ -219,10 +218,11 @@ function Save-ZtVendorSetup {
     return $file
 }
 
+$script:ZtVendorPause = 20
 function Get-ZtVendorManualPath { param([string]$Name) return Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "$Name Setup.exe" }
 
 function Invoke-ZtVendorStep {
-    param($Step, [int]$TimeoutMinutes = 25)
+    param($Step, [int]$TimeoutMinutes = 15)
     $info = $script:ZtVendors[[string]$Step.vendor]
     if (-not (Test-ZtVendorHardware $Step.vendor) -or (Test-ZtVendorInstalled $Step.vendor)) { return 'unchanged' }
     # Das Programm liegt schon auf dem Desktop: Ab hier entscheidet der Nutzer.
@@ -233,8 +233,9 @@ function Invoke-ZtVendorStep {
     $end = (Get-Date).AddMinutes($TimeoutMinutes)
     $process = Start-Process -FilePath $file -ArgumentList $info.Arguments -PassThru
     $null = $process.WaitForExit($TimeoutMinutes * 60000)
-    # Das AMD-Programm entpackt sich und übergibt an ein zweites.
-    while ((Get-Date) -lt $end -and (Get-Process AMDSoftwareInstaller, ATISetup -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }
+    # Das AMD-Programm entpackt sich und übergibt an ein zweites, das einen Moment zum Starten braucht.
+    if ($Step.vendor -eq 'amd') { Start-Sleep -Seconds $script:ZtVendorPause }
+    while ((Get-Date) -lt $end -and (Get-Process AMDSoftwareInstaller, ATISetup, InstallManagerApp -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 5 }
     if (Test-ZtVendorInstalled $Step.vendor) {
         Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
         return 'ok'

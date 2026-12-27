@@ -630,7 +630,7 @@ Test-That 'Grafikprogramme: nur bei passender Hardware, nicht doppelt, sonst Set
     function Start-Process { param($FilePath, $ArgumentList, [switch]$PassThru) $script:started++; $script:vendorThere = $script:afterRun; $p = [pscustomobject]@{}; $p | Add-Member ScriptMethod WaitForExit { param($ms) $true }; $p }
     function Get-Process { param($Name, $ErrorAction) }
     function Get-ZtVendorManualPath { param($Name) Join-Path $data "$Name Setup.exe" }
-    $script:afterRun = $true
+    $script:afterRun = $true; $script:ZtVendorPause = 0
     Assert ((Invoke-ZtStep $step) -eq 'ok' -and (Invoke-ZtStep $step) -eq 'unchanged' -and $script:started -eq 1) 'Installation'
     # Klappt es nicht von allein, bleibt genau ein Versuch und das Setup liegt bereit.
     $script:vendorThere = $false; $script:afterRun = $false
@@ -644,7 +644,7 @@ foreach ($n in $realFunctions.Keys) { Set-Item "function:script:$n" $realFunctio
 Remove-Item function:Invoke-WebRequest
 if ($onWindows) {
     Test-That 'Echt: Treiber aus dem Katalog von Microsoft laden und entpacken' {
-        $folder = Save-ZtDrivers -Drivers @{ Hardware = 'intel-vmd', 'realtek-lan', 'intel-i225'; Ids = @(); Folders = @(); ThisPc = $true } -Architecture 'amd64'
+        $folder = Save-ZtDrivers -Drivers @{ Hardware = 'intel-vmd', 'realtek-lan', 'intel-i225'; Ids = @(); Folders = @(); ThisPc = $false } -Architecture 'amd64'
         $names = @(Get-ChildItem $folder -Recurse -Filter *.inf | ForEach-Object { $_.Name })
         Assert ($names -contains 'iaStorVD.inf' -and @($names -like 'rt*').Count -and $names -contains 'e2fn.inf') ($names -join ', ')
         # Genau der Befehl aus der Antwortdatei, mit einem Ordner auf Laufwerk D wie bei einem Stick.
@@ -660,6 +660,12 @@ if ($onWindows) {
         finally { Remove-Item 'D:\ZeroTouchWin-Treiber' -Recurse -Force }
         foreach ($cat in Get-ChildItem $folder -Recurse -Filter *.cat) { Assert ([string](Get-AuthenticodeSignature $cat.FullName).Status -eq 'Valid') "Signatur $($cat.Name)" }
         Remove-Item $folder -Recurse -Force
+    }
+    Test-That 'Echt: Treiber dieses PCs werden exportiert' {
+        # Nur exportieren. Den Treiber der eigenen Netzwerkkarte neu zu installieren, kappt dem Testserver die Verbindung.
+        $folder = Join-Path $data 'pc-treiber'; $null = New-Item -ItemType Directory $folder
+        $count = Export-ZtPcDrivers $folder
+        Assert (@(Get-ChildItem $folder -Directory | Where-Object { Test-ZtNetworkDriver $_.FullName }).Count -eq $count) "$count Treiber"
     }
     Test-That 'Echt: AMD und NVIDIA liefern signierte Programme' {
         foreach ($vendor in 'amd', 'nvidia') { $f = Save-ZtVendorSetup $vendor; Write-Host "        $(Split-Path $f -Leaf), $([int]((Get-Item $f).Length / 1MB)) MB"; Remove-Item $f }
