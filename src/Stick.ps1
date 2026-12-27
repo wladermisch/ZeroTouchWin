@@ -98,7 +98,7 @@ function New-ZtStick {
         if ($tooBig.Count) { throw "Diese Datei ist zu groß für den Stick: $($tooBig[0].Name). Bitte die ISO direkt von Microsoft verwenden." }
 
         $stick = Get-ZtStick $StickKey
-        if ([math]::Min($stick.Size, 32000MB) -lt 1.03 * $size + 20MB) { throw "Der Stick ist zu klein: nötig sind etwa $([math]::Ceiling(1.03 * $size / 1GB)) GB. Es wurde nichts gelöscht." }
+        if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + 20MB) { throw "Der Stick ist zu klein: nötig sind etwa $([math]::Ceiling(1.03 * $size / 1GB)) GB. Es wurde nichts gelöscht." }
         $letters = @(Get-Partition -DiskNumber $stick.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | ForEach-Object { "$($_.DriveLetter):" })
         foreach ($path in $Source, $script:ZtRoot, $script:ZtDataDir) {
             if ($letters -contains (Split-Path $path -Qualifier)) { throw 'Die ISO oder ZeroTouchWin liegt selbst auf diesem Stick. Bitte zuerst auf den PC kopieren. Es wurde nichts gelöscht.' }
