@@ -20,7 +20,7 @@ function Initialize-ZtDriverWindow {
     $script:ZtDrv = Import-ZtWindow 'Drivers'
     $drv = $script:ZtDrv
     $script:ZtDriverResult = $null
-    $script:ZtDriverFolders = @($Drivers.Folders)
+    $script:ZtDriverChoice = @($Drivers.Folders)
     $kinds = @{ storage = Get-ZtText 'drivers.storage'; wifi = Get-ZtText 'drivers.wifi'; lan = Get-ZtText 'drivers.lan' }
     $notes = @{ storage = Get-ZtText 'drivers.storageNote'; wifi = ''; lan = '' }
     $items = foreach ($hardware in Get-ZtHardware) {
@@ -45,7 +45,7 @@ function Initialize-ZtDriverWindow {
         if (-not $dialog.ShowDialog($script:ZtDrv.Window)) { return }
         try { Add-ZtDriverChoice (Split-Path $dialog.FileName -Parent) } catch { $script:ZtDrv.ErrorText.Text = $_.Exception.Message }
     })
-    $drv.FolderClearButton.Add_Click({ $script:ZtDriverFolders = @(); Update-ZtDriverFolders })
+    $drv.FolderClearButton.Add_Click({ $script:ZtDriverChoice = @(); Update-ZtDriverFolders })
     $drv.OkButton.Add_Click({
         try {
             $script:ZtDriverResult = Read-ZtDriverWindow
@@ -60,14 +60,14 @@ function Add-ZtDriverChoice {
     param([string]$Folder)
     $script:ZtDrv.ErrorText.Text = ''
     Assert-ZtDriverFolder $Folder
-    if ($script:ZtDriverFolders -notcontains $Folder) { $script:ZtDriverFolders = @($script:ZtDriverFolders) + $Folder }
+    if ($script:ZtDriverChoice -notcontains $Folder) { $script:ZtDriverChoice = @($script:ZtDriverChoice) + $Folder }
     Update-ZtDriverFolders
 }
 
 function Update-ZtDriverFolders {
     $drv = $script:ZtDrv
-    $drv.FolderText.Text = if ($script:ZtDriverFolders.Count) { $script:ZtDriverFolders -join '; ' } else { Get-ZtText 'drivers.folderNone' }
-    $drv.FolderClearButton.Visibility = if ($script:ZtDriverFolders.Count) { 'Visible' } else { 'Collapsed' }
+    $drv.FolderText.Text = if ($script:ZtDriverChoice.Count) { $script:ZtDriverChoice -join '; ' } else { Get-ZtText 'drivers.folderNone' }
+    $drv.FolderClearButton.Visibility = if ($script:ZtDriverChoice.Count) { 'Visible' } else { 'Collapsed' }
 }
 
 function Read-ZtDriverWindow {
@@ -77,7 +77,7 @@ function Read-ZtDriverWindow {
     if ($text -and -not $ids.Count) { throw (Get-ZtText 'drivers.badId') }
     return @{
         Hardware = @(Get-ZtHardware | ForEach-Object { $_.id } | Where-Object { $script:ZtDrv.Checks[$_].IsChecked })
-        Ids = $ids; Folders = @($script:ZtDriverFolders); ThisPc = [bool]$drv.PcCheck.IsChecked
+        Ids = $ids; Folders = @($script:ZtDriverChoice); ThisPc = [bool]$drv.PcCheck.IsChecked
     }
 }
 

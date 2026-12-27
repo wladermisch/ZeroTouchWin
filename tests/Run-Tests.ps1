@@ -551,7 +551,7 @@ Test-That 'Hardwareliste: eindeutig, gültige IDs, bekannte Arten' {
     Assert ((Get-ZtHardwareIds "a pci\ven_8086&dev_2725&subsys_00248086&rev_1a, USB\VID_0BDA&PID_B812") -join ' ' -ceq 'PCI\VEN_8086&DEV_2725&SUBSYS_00248086 USB\VID_0BDA&PID_B812') 'IDs aus Text'
 }
 # Nachgebauter Katalog: Paket 1 ist neu, aber nur für ein Notebook. Paket 2 gilt allgemein.
-function New-CatalogRow { param($N, $Title, $Product = 'Windows 11 Client, version 24H2') $g = "0000000$N-0000-0000-0000-000000000000"; "<tr id=`"${g}_R$N`"><td></td><td><a>$Title</a></td><td>$Product</td><td>Drivers</td><td>1/1/2026</td><td>1</td><td><span>1 MB</span> <span>$N</span></td><td></td></tr>" }
+function New-CatalogRow { param($N, $Title, $Product = 'Windows - Client, version 21H2 and later') $g = "0000000$N-0000-0000-0000-000000000000"; "<tr id=`"${g}_R$N`"><td></td><td><a>$Title</a></td><td>$Product</td><td>Drivers</td><td>1/1/2026</td><td>1</td><td><span>1 MB</span> <span>$N</span></td><td></td></tr>" }
 $script:catalogRows = (New-CatalogRow 1 'Nur Notebook') + (New-CatalogRow 1 'Nur Notebook') + (New-CatalogRow 2 'Allgemein &amp; breit') + (New-CatalogRow 3 'Alt' 'Windows 10') + (New-CatalogRow 4 'ARM')
 $script:catalogIds = @{ 1 = 'pci\ven_8086&amp;dev_0001&amp;subsys_11112222'; 2 = 'pci\ven_8086&amp;dev_0001<br>pci\ven_8086&amp;dev_0002'; 4 = 'pci\ven_8086&amp;dev_0001' }
 function Set-CatalogMock {
@@ -604,10 +604,13 @@ Test-That 'Treiber landen im Ordner des Setups, fremde Treiber bleiben, Entferne
     $drivers = @{ Hardware = @(); Ids = @('PCI\VEN_8086&DEV_0001'); Folders = @($own); ThisPc = $false }
     foreach ($i in 1..2) { $null = Invoke-ZtMediaJob -Mode usb -Path $media -Setup $setup -ActionIds 'app-bing' -Drivers $drivers }
     $target = Join-Path $media '$WinPEDriver$'
-    foreach ($f in 'ZeroTouchWin/00000002/x.inf', 'ZeroTouchWin/eigene_1/unter/b.inf', 'fremd/a.inf') { Assert (Test-Path -LiteralPath (Join-Path $target $f)) $f }
+    Assert (Test-Path (Join-Path $media 'ZeroTouchWin-Treiber/00000002/x.inf')) 'Netzwerktreiber'
+    $commands = @(([xml](Get-Content (Join-Path $media 'autounattend.xml') -Raw -Encoding UTF8)).GetElementsByTagName('Path') | ForEach-Object { $_.InnerText })
+    Assert ($commands.Count -eq 2 -and $commands[1] -match 'pnputil /add-driver %d:\\ZeroTouchWin-Treiber' -and -not @($commands | Where-Object { $_.Length -gt 259 }).Count) ($commands -join ' | ')
+    foreach ($f in 'ZeroTouchWin/eigene_1/unter/b.inf', 'fremd/a.inf') { Assert (Test-Path -LiteralPath (Join-Path $target $f)) $f }
     Assert (-not (Test-Path (Get-ZtDriverWork))) 'Arbeitsordner bleibt liegen'
     $null = Invoke-ZtMediaJob -Mode clean -Path $media
-    Assert ((Get-ChildItem -LiteralPath $target).Name -eq 'fremd') 'Entfernen'
+    Assert ((Get-ChildItem -LiteralPath $target).Name -eq 'fremd' -and -not (Test-Path (Join-Path $media 'ZeroTouchWin-Treiber'))) 'Entfernen'
     Remove-Item -LiteralPath "$own/unter/b.inf"; Assert-Throws { Assert-ZtDriverFolder $own } 'Ordner ohne INF'
 }
 Test-That 'Grafikprogramme: nur bei passender Hardware, nicht doppelt, sonst Setup auf dem Desktop' {
@@ -638,12 +641,23 @@ Test-That 'Erste Anmeldung: Treiberprogramme warten wie Programme auf Internet' 
     foreach ($id in 'app-bing', 'ui-dunkel') { Assert (-not (Test-ZtNeedsInternet $id)) $id }
 }
 foreach ($n in $realFunctions.Keys) { Set-Item "function:script:$n" $realFunctions[$n] }
-Remove-Item function:script:Invoke-WebRequest -ErrorAction SilentlyContinue
+Remove-Item function:Invoke-WebRequest
 if ($onWindows) {
     Test-That 'Echt: Treiber aus dem Katalog von Microsoft laden und entpacken' {
         $folder = Save-ZtDrivers -Drivers @{ Hardware = 'intel-vmd', 'realtek-lan', 'intel-i225'; Ids = @(); Folders = @(); ThisPc = $true } -Architecture 'amd64'
         $names = @(Get-ChildItem $folder -Recurse -Filter *.inf | ForEach-Object { $_.Name })
         Assert ($names -contains 'iaStorVD.inf' -and @($names -like 'rt*').Count -and $names -contains 'e2fn.inf') ($names -join ', ')
+        # Genau der Befehl aus der Antwortdatei, mit einem Ordner auf Laufwerk D wie bei einem Stick.
+        $xml = [xml](New-ZtAnswerFile -Setup $setup -Media ([pscustomobject]@{ Architecture = 'amd64'; Language = 'de-DE' }))
+        $command = $xml.GetElementsByTagName('Path')[1].InnerText
+        New-TestMedia; Set-ZtMediaDrivers -Path $media -DriverFolder $folder
+        Assert (@(Get-ChildItem -LiteralPath (Join-Path $media '$WinPEDriver$') -Recurse -Filter 'iaStorVD.inf').Count) 'Speicher gehört ins Setup'
+        Copy-Item (Join-Path $media 'ZeroTouchWin-Treiber') 'D:\ZeroTouchWin-Treiber' -Recurse
+        try {
+            $p = Start-Process cmd.exe -ArgumentList ($command -replace '^cmd\.exe ', '') -WindowStyle Hidden -PassThru -Wait
+            Assert ($p.ExitCode -eq 0 -and ((& pnputil.exe /enum-drivers) -join "`n") -match 'e2fn\.inf') "Code $($p.ExitCode), e2fn.inf nicht installiert"
+        }
+        finally { Remove-Item 'D:\ZeroTouchWin-Treiber' -Recurse -Force }
         foreach ($cat in Get-ChildItem $folder -Recurse -Filter *.cat) { Assert ([string](Get-AuthenticodeSignature $cat.FullName).Status -eq 'Valid') "Signatur $($cat.Name)" }
         Remove-Item $folder -Recurse -Force
     }

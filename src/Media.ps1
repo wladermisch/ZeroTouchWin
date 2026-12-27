@@ -192,6 +192,9 @@ function New-ZtAnswerFile {
     $target = 'C:\Program Files\ZeroTouchWin'
     $copy = "cmd.exe /c `"if not exist `"$target\ZeroTouchWin.ps1`" for %d in (D E F G H I J K L M N O P Q R S T U V W Y Z) do if exist %d:\ZeroTouchWin\unattend.json xcopy %d:\ZeroTouchWin `"$target`" /e /i /y /h`""
     $copy = [Security.SecurityElement]::Escape($copy)
+    # Ein fehlender Ordner oder ein unpassender Treiber darf die Installation nicht aufhalten.
+    $drivers = "cmd.exe /c `"(for %d in (D E F G H I J K L M N O P Q R S T U V W Y Z) do if exist %d:\$($script:ZtDriverFolders.Network) pnputil /add-driver %d:\$($script:ZtDriverFolders.Network)\*.inf /subdirs /install) & exit 0`""
+    $drivers = [Security.SecurityElement]::Escape($drivers)
     $start = [Security.SecurityElement]::Escape("powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Normal -File `"$target\ZeroTouchWin.ps1`" -FirstLogon")
 
     # Keine DiskConfiguration und kein ImageInstall: Das Setup fragt damit genau nach der Partition.
@@ -218,6 +221,10 @@ $peLanguage
         <RunSynchronousCommand wcm:action="add">
           <Order>1</Order>
           <Path>$copy</Path>
+        </RunSynchronousCommand>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Path>$drivers</Path>
         </RunSynchronousCommand>
       </RunSynchronous>
     </component>
@@ -270,17 +277,27 @@ $peLanguage
 
 # --- Auf das Medium schreiben -----------------------------------------------
 
-# Diesen Ordner durchsucht das Windows-Setup selbst, lädt die Treiber und übernimmt sie ins neue Windows.
+# '$WinPEDriver$' durchsucht das Windows-Setup selbst, lädt die Treiber und übernimmt sie ins neue Windows.
+# Netzwerktreiber braucht es dort nicht, manche laufen da auch nicht. Sie liegen daneben, und die
+# Antwortdatei installiert sie, sobald das neue Windows zum ersten Mal startet.
+$script:ZtDriverFolders = @{ Setup = '$WinPEDriver$/ZeroTouchWin'; Network = 'ZeroTouchWin-Treiber' }
+
 function Set-ZtMediaDrivers {
     param([string]$Path, [string]$DriverFolder)
-    $root = Join-Path $Path '$WinPEDriver$'
-    $own = Join-Path $root 'ZeroTouchWin'
-    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction Stop }
-    if ($DriverFolder) {
-        $null = New-Item -ItemType Directory -Force -Path $root -ErrorAction Stop
-        Copy-Item -LiteralPath $DriverFolder -Destination $own -Recurse -ErrorAction Stop
+    foreach ($name in $script:ZtDriverFolders.Values) {
+        $own = Join-Path $Path $name
+        if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction Stop }
     }
-    elseif ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root -Force }
+    if ($DriverFolder) {
+        foreach ($package in Get-ChildItem -LiteralPath $DriverFolder -Directory) {
+            $kind = if (Test-ZtNetworkDriver $package.FullName) { 'Network' } else { 'Setup' }
+            $target = Join-Path $Path $script:ZtDriverFolders[$kind]
+            $null = New-Item -ItemType Directory -Force -Path $target -ErrorAction Stop
+            Copy-Item -LiteralPath $package.FullName -Destination $target -Recurse -ErrorAction Stop
+        }
+    }
+    $root = Join-Path $Path '$WinPEDriver$'
+    if ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root -Force }
 }
 
 function Add-ZtToMedia {

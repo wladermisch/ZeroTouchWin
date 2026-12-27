@@ -296,7 +296,7 @@
   "drivers.badId": "Das ist keine Hardware-ID. Sie sieht so aus: PCI\\VEN_8086&DEV_2725",
   "drivers.bigFolder": "Dieser Ordner ist größer als 1 GB: {0}. Bitte lege den Treiber in einen eigenen Ordner.",
   "drivers.cancelled": "Abgebrochen. Es wurde nichts verändert.",
-  "drivers.count": "{0} von {1} Treibergruppen, etwa 100 MB",
+  "drivers.count": "{0} von {1} Treibergruppen",
   "drivers.countFolder": "eigene Ordner: {0}",
   "drivers.countNone": "Keine zusätzlichen Treiber",
   "drivers.countPc": "Treiber dieses PCs",

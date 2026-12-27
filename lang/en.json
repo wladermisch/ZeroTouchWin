@@ -296,7 +296,7 @@
   "drivers.badId": "This is not a hardware ID. It looks like this: PCI\\VEN_8086&DEV_2725",
   "drivers.bigFolder": "This folder is larger than 1 GB: {0}. Please put the driver into a folder of its own.",
   "drivers.cancelled": "Cancelled. Nothing was changed.",
-  "drivers.count": "{0} of {1} driver groups, about 100 MB",
+  "drivers.count": "{0} of {1} driver groups",
   "drivers.countFolder": "own folders: {0}",
   "drivers.countNone": "No additional drivers",
   "drivers.countPc": "drivers of this PC",

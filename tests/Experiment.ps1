@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path $PSScriptRoot -Parent
 foreach ($f in 'Core','Language','Steps','Engine','Media','Drivers','Stick') { . "$root/src/$f.ps1" }
 Initialize-Zt -Root $root -DataDir "$env:TEMP\ztx" -Language en

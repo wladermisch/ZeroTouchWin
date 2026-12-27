@@ -34,7 +34,7 @@ function ConvertFrom-ZtCatalogSearch {
     $seen = @{}
     foreach ($row in [regex]::Matches($Html, '(?s)<tr id="([0-9a-f-]{36})_R\d+".*?</tr>')) {
         $cells = @([regex]::Matches($row.Value, '(?s)<td.*?</td>') | ForEach-Object { ([Net.WebUtility]::HtmlDecode(($_.Value -replace '<[^>]+>', ' ')) -replace '\s+', ' ').Trim() })
-        if ($cells.Count -lt 7 -or $cells[2] -notmatch 'Windows 11') { continue }
+        if ($cells.Count -lt 7 -or $cells[2] -notmatch 'Windows 11|Windows - Client, version') { continue }
         $key = "$($cells[1])|$($cells[6])"
         if ($seen[$key]) { continue }
         $seen[$key] = $true
@@ -110,6 +110,15 @@ function Get-ZtInfIds {
         if ($text -match '(?im)^\s*Class\s*=\s*"?(Extension|SoftwareComponent)\b') { continue }
         Get-ZtHardwareIds $text
     }
+}
+
+# Reine Netzwerkpakete. Gemischte Ordner gehören ins Setup, denn dort könnte ein Speichertreiber dabei sein.
+function Test-ZtNetworkDriver {
+    param([string]$Folder)
+    $classes = @(Get-ChildItem -LiteralPath $Folder -Recurse -File | Where-Object { $_.Extension -eq '.inf' } |
+        ForEach-Object { [regex]::Match([IO.File]::ReadAllText($_.FullName), '(?im)^\s*Class\s*=\s*"?(\w+)').Groups[1].Value } |
+        Where-Object { $_ -notin 'Extension', 'SoftwareComponent' })
+    return $classes.Count -gt 0 -and -not @($classes | Where-Object { $_ -ne 'Net' }).Count
 }
 
 function Test-ZtCovered {
