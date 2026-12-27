@@ -11,7 +11,8 @@ function Save-Window {
     $Window.Show()
     $Window.UpdateLayout()
     $Window.Dispatcher.Invoke([Action] { }, [Windows.Threading.DispatcherPriority]::ContextIdle)
-    $bitmap = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int]$Window.ActualWidth), ([int]$Window.ActualHeight), 96, 96, ([Windows.Media.PixelFormats]::Pbgra32)
+    # Doppelte Auflösung, damit die Bilder auch auf der Webseite in docs/ scharf sind.
+    $bitmap = New-Object Windows.Media.Imaging.RenderTargetBitmap ([int](2 * $Window.ActualWidth)), ([int](2 * $Window.ActualHeight)), 192, 192, ([Windows.Media.PixelFormats]::Pbgra32)
     $bitmap.Render($Window)
     $encoder = New-Object Windows.Media.Imaging.PngBitmapEncoder
     $encoder.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bitmap))
@@ -46,6 +47,11 @@ foreach ($page in 1..6) { Set-ZtWizardPage $page; Save-Window $script:ZtWiz.Wind
 Initialize-ZtDriverWindow (Get-ZtDefaultDrivers); Save-Window $script:ZtDrv.Window 'treiber'
 Initialize-ZtWelcome -ActionIds 'ui-dunkel', 'prog-firefox', 'prog-vlc', 'prog-libreoffice', 'prog-7zip'
 Save-Window $script:ZtWelcome.Window 'willkommen'
+Set-ZtLanguage 'de'
+Initialize-ZtDriverWindow (Get-ZtDefaultDrivers); Save-Window $script:ZtDrv.Window 'treiber-deutsch'
+Initialize-ZtWelcome -ActionIds 'ui-dunkel', 'prog-firefox', 'prog-vlc', 'prog-libreoffice', 'prog-7zip'
+Save-Window $script:ZtWelcome.Window 'willkommen-deutsch'
+Set-ZtLanguage 'en'
 
 # Browserinhalt landet nicht im WPF-Bild, deshalb wird der Bildschirm fotografiert.
 Initialize-ZtDownload
