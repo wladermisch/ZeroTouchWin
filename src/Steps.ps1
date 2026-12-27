@@ -239,7 +239,12 @@ function Invoke-ZtTempStep {
                     Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $_.LastWriteTime -gt $limit } | Select-Object -First 1)) { continue }
             # .NET folgt Verknüpfungen beim Löschen nicht, Remove-Item in PowerShell 5.1 unter Umständen schon.
             try {
-                if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName, $true) } else { [IO.File]::Delete($item.FullName) }
+                if (-not $item.PSIsContainer) { [IO.File]::Delete($item.FullName) }
+                else {
+                    # .NET Framework löst enthaltene Verknüpfungen, meldet dabei aber einen Fehler. Danach klappt es.
+                    try { [IO.Directory]::Delete($item.FullName, $true) }
+                    catch [IO.IOException] { [IO.Directory]::Delete($item.FullName, $true) }
+                }
                 $removed++
             }
             catch { continue } # In Benutzung oder geschützt: bleibt einfach liegen.
