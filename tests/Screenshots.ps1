@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $null = New-Item -ItemType Directory -Force $OutDir
 Initialize-Zt -Root $root -DataDir (Join-Path ([IO.Path]::GetTempPath()) "ZtShots_$PID")
 
@@ -22,7 +22,9 @@ function Save-Window {
 Initialize-ZtWindow
 Save-Window $script:ZtUi.Window 'haupt'
 Initialize-ZtWizard
-$script:ZtWiz.IsoRadio.IsChecked = $true
+$script:ZtWiz.StickRadio.IsChecked = $true
+Add-ZtComboItem -Box $script:ZtWiz.StickBox -Text 'SanDisk Ultra, 32 GB (E: FOTOS)' -Tag 'x'
+$script:ZtWiz.StickBox.SelectedIndex = 0
 $script:ZtWiz.IsoBox.Text = 'E:\Win11.iso'
 $script:ZtWiz.CheckText.Text = "⚠ Nicht als Original bestätigt. Die Prüfsumme steht nicht in der Liste von Microsoft."
 foreach ($id in 'prog-firefox', 'prog-vlc') { $script:ZtWiz.Checks[$id].IsChecked = $true }

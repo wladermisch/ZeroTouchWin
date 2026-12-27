@@ -22,9 +22,10 @@
         <Grid Margin="22,18,22,18">
 
           <StackPanel Name="Page1">
-            <RadioButton Name="UsbRadio" GroupName="Medium" IsChecked="True" Content="USB-Stick, um PCs neu zu installieren" Margin="0,0,0,8"/>
+            <RadioButton Name="StickRadio" GroupName="Medium" IsChecked="True" Content="Neuer USB-Stick aus einer Windows-ISO (empfohlen)" Margin="0,0,0,8"/>
+            <RadioButton Name="UsbRadio" GroupName="Medium" Content="Vorhandenen Installationsstick ergänzen, ohne ihn zu löschen" Margin="0,0,0,8"/>
             <RadioButton Name="IsoRadio" GroupName="Medium" Content="ISO-Datei für virtuelle Maschinen oder Ventoy" Margin="0,0,0,20"/>
-            <StackPanel Name="UsbPanel">
+            <StackPanel Name="UsbPanel" Visibility="Collapsed">
               <TextBlock Text="Installationsstick" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <ComboBox Name="DriveBox" Padding="8,6" Margin="0,0,0,6"/>
               <TextBlock Name="DriveHint" TextWrapping="Wrap" Foreground="#5A6472" FontSize="13" Margin="0,0,0,10"/>
@@ -34,7 +35,7 @@
               </StackPanel>
               <TextBlock TextWrapping="Wrap" Foreground="#5A6472" FontSize="13" Margin="0,14,0,0" Text="Für fertige Sticks gibt es keine Prüfsumme von Microsoft. Verwende nur einen Stick, den du selbst mit dem Media Creation Tool erstellt hast."/>
             </StackPanel>
-            <StackPanel Name="IsoPanel" Visibility="Collapsed">
+            <StackPanel Name="IsoPanel">
               <TextBlock Text="Original-ISO von Microsoft" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <TextBox Name="IsoBox" IsReadOnly="True" Padding="6" Margin="0,0,0,10"/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
@@ -43,6 +44,14 @@
               </StackPanel>
               <ProgressBar Name="CheckProgress" Height="6" Margin="0,0,0,8" Foreground="#0B6BCB" BorderThickness="0" Background="#DDE1E6" Visibility="Collapsed"/>
               <TextBlock Name="CheckText" TextWrapping="Wrap" Foreground="#5A6472" FontSize="13" Text="Bitte nur eine unveränderte ISO von Microsoft verwenden. Die Prüfsumme wird nach der Auswahl verglichen."/>
+            </StackPanel>
+            <StackPanel Name="StickPanel" Margin="0,18,0,0">
+              <TextBlock Text="USB-Stick, wird komplett gelöscht" FontWeight="SemiBold" Margin="0,0,0,6"/>
+              <DockPanel Margin="0,0,0,6">
+                <Button Name="StickRefreshButton" DockPanel.Dock="Right" Content="Aktualisieren" Margin="8,0,0,0"/>
+                <ComboBox Name="StickBox" Padding="8,6"/>
+              </DockPanel>
+              <TextBlock Name="StickHint" TextWrapping="Wrap" Foreground="#5A6472" FontSize="13"/>
             </StackPanel>
           </StackPanel>
 

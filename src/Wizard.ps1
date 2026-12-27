@@ -20,10 +20,11 @@ function Initialize-ZtWizard {
     Select-ZtWizardPreset 'empfohlen'
     Import-ZtWizardChoices
 
-    foreach ($name in 'UsbRadio', 'IsoRadio') { $wiz[$name].Add_Checked({ Update-ZtWizardMedium }) }
+    foreach ($name in 'StickRadio', 'UsbRadio', 'IsoRadio') { $wiz[$name].Add_Checked({ Update-ZtWizardMedium }) }
     foreach ($name in 'AskRadio', 'FixedRadio') { $wiz[$name].Add_Checked({ $script:ZtWiz.UserBox.IsEnabled = [bool]$script:ZtWiz.FixedRadio.IsChecked }) }
     $wiz.UserBox.IsEnabled = [bool]$wiz.FixedRadio.IsChecked
     $wiz.RefreshButton.Add_Click({ Update-ZtDrives })
+    $wiz.StickRefreshButton.Add_Click({ Update-ZtStickList })
     $wiz.IsoButton.Add_Click({
         $dialog = New-Object Microsoft.Win32.OpenFileDialog
         $dialog.Title = 'Original-ISO von Windows 11 wählen'
@@ -76,7 +77,20 @@ function Update-ZtWizardMedium {
     $usb = [bool]$wiz.UsbRadio.IsChecked
     $wiz.UsbPanel.Visibility = if ($usb) { 'Visible' } else { 'Collapsed' }
     $wiz.IsoPanel.Visibility = if ($usb) { 'Collapsed' } else { 'Visible' }
+    $stick = [bool]$wiz.StickRadio.IsChecked
+    $wiz.StickPanel.Visibility = if ($stick) { 'Visible' } else { 'Collapsed' }
     if ($usb) { Update-ZtDrives }
+    if ($stick) { Update-ZtStickList }
+}
+
+# Nichts ist vorausgewählt: Welcher Stick gelöscht wird, soll eine bewusste Entscheidung sein.
+function Update-ZtStickList {
+    $wiz = $script:ZtWiz
+    $wiz.StickBox.Items.Clear()
+    try { foreach ($stick in Get-ZtSticks) { Add-ZtComboItem -Box $wiz.StickBox -Text $stick.Title -Tag $stick.Key } }
+    catch { $wiz.StickHint.Text = "Die Laufwerke ließen sich nicht lesen: $($_.Exception.Message)"; return }
+    $wiz.StickHint.Text = if ($wiz.StickBox.Items.Count) { 'Externe Festplatten und SSDs erscheinen zum Schutz deiner Daten nicht. Von großen Sticks werden 32 GB genutzt.' }
+    else { 'Kein passender Stick gefunden. Nötig sind mindestens 8 GB, für aktuelle ISOs besser 16 GB. Externe Festplatten und SSDs erscheinen zum Schutz deiner Daten nicht.' }
 }
 
 function Update-ZtDrives {
@@ -168,7 +182,7 @@ function Set-ZtWizardPage {
     $wiz.LoadButton.Visibility = if ($Page -eq 1) { 'Visible' } else { 'Collapsed' }
     $wiz.SaveButton.Visibility = if ($Page -eq 6) { 'Visible' } else { 'Collapsed' }
     $usb = [bool]$wiz.UsbRadio.IsChecked
-    $wiz.NextButton.Content = if ($Page -lt 6) { 'Weiter' } elseif ($usb) { 'Stick erstellen' } else { 'ISO erstellen' }
+    $wiz.NextButton.Content = if ($Page -lt 6) { 'Weiter' } elseif ($usb) { 'Stick ergänzen' } elseif ($wiz.StickRadio.IsChecked) { 'Stick erstellen' } else { 'ISO erstellen' }
     $wiz.ProgramHint.Text = if ($wiz.AskRadio.IsChecked) { 'Diese Programme sind am neuen PC vorausgewählt. Der Nutzer kann dort einzelne abwählen.' }
     else { 'Diese Programme werden automatisch installiert.' }
     if ($Page -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
@@ -198,6 +212,7 @@ function Get-ZtWizardSummary {
     $programs = @(Get-ZtActions | Where-Object { $_.id -like 'prog-*' -and $ids -contains $_.id } | ForEach-Object { $_.title })
     $lines = @(
         $(if ($wiz.UsbRadio.IsChecked) { "Medium: $($wiz.DriveBox.SelectedItem.Content)" } else { "Vorlage: $($wiz.IsoBox.Text)`nPrüfung: $($script:ZtWizCheck.Text)" })
+        $(if ($wiz.StickRadio.IsChecked) { "Stick: $($wiz.StickBox.SelectedItem.Content), WIRD KOMPLETT GELÖSCHT" })
         "Windows: $($wiz.EditionBox.SelectedItem.Content), $($wiz.RegionBox.SelectedItem.Content)"
         $(if ($setup.Computer) { "PC-Name: $($setup.Computer)" } else { 'PC-Name: zufällig' })
         $(if ($setup.AskUser) { 'Konto: wird am neuen PC gefragt' } else { "Konto: $($setup.User)" })
@@ -206,7 +221,7 @@ function Get-ZtWizardSummary {
         ''
         'Am neuen PC musst du nur noch vom Medium starten und die Partition wählen. Achtung: Dabei können Daten auf diesem PC gelöscht werden.'
     )
-    return $lines -join "`n"
+    return @($lines | Where-Object { $null -ne $_ }) -join "`n"
 }
 
 # Prüft nur, was auf der aktuellen Seite steht, damit der Hinweis an der richtigen Stelle erscheint.
@@ -215,7 +230,7 @@ function Test-ZtWizardPage {
     switch ($script:ZtWizPage) {
         1 {
             if ($wiz.UsbRadio.IsChecked -and -not $wiz.DriveBox.SelectedItem) { throw 'Bitte zuerst einen Installationsstick auswählen.' }
-            if (-not $wiz.IsoRadio.IsChecked) { return }
+            if ($wiz.UsbRadio.IsChecked) { return }
             if (-not $wiz.IsoBox.Text) { throw 'Bitte zuerst eine Windows-11-ISO auswählen.' }
             switch ($script:ZtWizCheck.Status) {
                 'running' { throw 'Die ISO wird noch geprüft. Bitte einen Moment warten.' }
@@ -224,6 +239,7 @@ function Test-ZtWizardPage {
                     $script:ZtWizCheck.Status = 'accepted'
                 }
             }
+            if ($wiz.StickRadio.IsChecked -and -not $wiz.StickBox.SelectedItem) { throw 'Bitte einen USB-Stick auswählen.' }
         }
         2 { Assert-ZtComputerName $wiz.ComputerBox.Text.Trim() }
         3 {
@@ -232,6 +248,12 @@ function Test-ZtWizardPage {
             Assert-ZtSetup $setup
         }
     }
+}
+
+function Confirm-ZtErase {
+    param([string]$Title)
+    $text = "ALLE Daten auf diesem Stick werden gelöscht:`n`n$Title`n`nDas lässt sich nicht rückgängig machen. Fortfahren?"
+    return [Windows.MessageBox]::Show($script:ZtWiz.Window, $text, 'Stick löschen', 'YesNo', 'Warning', 'No') -eq 'Yes'
 }
 
 function Step-ZtWizard {
@@ -244,6 +266,12 @@ function Step-ZtWizard {
     if ($wiz.UsbRadio.IsChecked) {
         $mode = 'usb'
         $media.Path = $wiz.DriveBox.SelectedItem.Tag
+    }
+    elseif ($wiz.StickRadio.IsChecked) {
+        if (-not (Confirm-ZtErase $wiz.StickBox.SelectedItem.Content)) { return }
+        $mode = 'stick'
+        $media.Path = $wiz.IsoBox.Text
+        $media.StickKey = $wiz.StickBox.SelectedItem.Tag
     }
     else {
         $dialog = New-Object Microsoft.Win32.SaveFileDialog

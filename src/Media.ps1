@@ -236,7 +236,7 @@ function Remove-ZtFromMedia {
 }
 
 function Invoke-ZtMediaJob {
-    param([Parameter(Mandatory)][ValidateSet('usb', 'iso', 'clean')][string]$Mode, $Setup, [string[]]$ActionIds, [string]$Path, [string]$OutputIso)
+    param([Parameter(Mandatory)][ValidateSet('usb', 'stick', 'iso', 'clean')][string]$Mode, $Setup, [string[]]$ActionIds, [string]$Path, [string]$OutputIso, [string]$StickKey)
     $ProgressPreference = 'SilentlyContinue'
     switch ($Mode) {
         'clean' {
@@ -248,6 +248,7 @@ function Invoke-ZtMediaJob {
             Add-ZtToMedia -Path $Path -Setup $Setup -ActionIds $ActionIds
             Write-Zt "Stick ist fertig: $Path. PC davon starten, Partition wählen, der Rest läuft allein." -Level ok -Percent 100
         }
+        'stick' { New-ZtStick -Source $Path -StickKey $StickKey -Setup $Setup -ActionIds $ActionIds }
         'iso' { New-ZtIso -Source $Path -Output $OutputIso -Setup $Setup -ActionIds $ActionIds }
     }
     return [pscustomobject]@{ Failed = 0; Changed = 0; Report = $null }
@@ -290,6 +291,17 @@ function Get-ZtIsoArguments {
     return "-m -o -u2 -udfver102 -bootdata:$boot -lZEROTOUCHWIN `"$Folder`" `"$Output`""
 }
 
+function Mount-ZtIso {
+    param([string]$Path)
+    $disk = Mount-DiskImage -ImagePath $Path -PassThru -ErrorAction Stop
+    for ($i = 0; $i -lt 20; $i++) {
+        $letter = ($disk | Get-Volume -ErrorAction SilentlyContinue).DriveLetter
+        if ($letter) { return $letter }
+        Start-Sleep -Milliseconds 500
+    }
+    throw 'Die ISO hat keinen Laufwerksbuchstaben bekommen.'
+}
+
 function New-ZtIso {
     param([string]$Source, [string]$Output, $Setup, [string[]]$ActionIds)
     Assert-ZtSetup $Setup
@@ -306,14 +318,8 @@ function New-ZtIso {
     $mounted = $false
     try {
         Write-Zt 'Öffne ISO ...' -Percent 5
-        $disk = Mount-DiskImage -ImagePath $Source -PassThru -ErrorAction Stop
         $mounted = $true
-        $letter = $null
-        for ($i = 0; $i -lt 20 -and -not $letter; $i++) {
-            $letter = ($disk | Get-Volume -ErrorAction SilentlyContinue).DriveLetter
-            if (-not $letter) { Start-Sleep -Milliseconds 500 }
-        }
-        if (-not $letter) { throw 'Die ISO hat keinen Laufwerksbuchstaben bekommen.' }
+        $letter = Mount-ZtIso $Source
 
         $media = Get-ZtMediaInfo "${letter}:\"
         Write-Zt 'Kopiere Inhalt, das dauert einige Minuten ...' -Percent 15

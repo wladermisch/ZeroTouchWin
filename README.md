@@ -3,7 +3,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand (0.2):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.3):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten
@@ -18,8 +18,15 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 Der Assistent führt in sechs Schritten durch Medium, Windows, Benutzerkonto, Einstellungen und Programme.
 Vom eigenen PC wird dabei nichts übernommen. Die Auswahl wird für den nächsten Stick gemerkt.
 
-**Stick:** Zuerst mit dem Media Creation Tool von Microsoft einen normalen Windows-11-Stick erstellen.
-Er wird nicht formatiert und lässt sich im Assistenten wieder zurückverwandeln.
+**Stick aus ISO (empfohlen):** Original-ISO wählen oder im Programm bei Microsoft herunterladen, Stick wählen, fertig.
+Zusätzliche Programme wie Rufus sind nicht nötig. Der Stick wird komplett gelöscht, vorher kommt eine Rückfrage.
+
+- Nötig sind mindestens 8 GB, für aktuelle ISOs besser 16 GB. Von größeren Sticks werden 32 GB genutzt.
+- Externe Festplatten und SSDs erscheinen absichtlich nicht in der Liste.
+- Der Stick startet an PCs mit UEFI, auch mit Secure Boot. Für alte PCs im BIOS-Modus ist er nicht gedacht.
+
+**Vorhandener Stick:** Ein Stick aus dem Media Creation Tool lässt sich ergänzen, ohne ihn zu formatieren, und im
+Assistenten wieder zurückverwandeln.
 
 **ISO:** Eine Original-ISO von Microsoft wählen oder über „Bei Microsoft herunterladen“ direkt im Programm laden.
 ZeroTouchWin erstellt daraus eine neue Datei.

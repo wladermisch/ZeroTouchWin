@@ -90,13 +90,13 @@ function Set-ZtBusy {
 }
 
 function Start-ZtWorker {
-    param([ValidateSet('run', 'undo', 'usb', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{})
+    param([ValidateSet('run', 'undo', 'usb', 'stick', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{})
     $ui = $script:ZtUi
     $ui.LogBox.Clear()
     $ui.Progress.Value = 0
     $ui.ReportButton.Visibility = 'Collapsed'
     $ui.RestartButton.Visibility = 'Collapsed'
-    $ui.CancelButton.IsEnabled = $Mode -in 'run', 'iso'
+    $ui.CancelButton.IsEnabled = $Mode -in 'run', 'iso', 'stick'
     $ui.CancelButton.Content = 'Abbrechen'
     Set-ZtBusy $true
 
@@ -114,7 +114,7 @@ function Start-ZtWorker {
     $null = $script:ZtPs.AddScript({
         $ErrorActionPreference = 'Stop'
         try {
-            foreach ($file in 'Core', 'Steps', 'Engine', 'Media') { . (Join-Path $job.Root "src/$file.ps1") }
+            foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
             Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job
             $job.Result = switch ($job.Mode) {
                 'undo' { Invoke-ZtUndo }

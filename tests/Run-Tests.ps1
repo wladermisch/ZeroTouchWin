@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Steps', 'Engine', 'Media', 'Stick', 'FirstLogon', 'Gui', 'Settings', 'IsoCheck', 'Download', 'Wizard', 'Welcome') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync
@@ -473,6 +473,26 @@ Test-That 'Name wird am PC gefragt: erst Konto anlegen, dann im neuen Konto einr
 $script:ZtRoot = $realRoot
 Set-Item function:Invoke-ZtRun $realRun
 
+Write-Host 'USB-Stick'
+Test-That 'Nur echte USB-Sticks stehen zur Wahl, nie Systemplatte oder externe Festplatte' {
+    $base = @{ BusType = 'USB'; IsBoot = $false; IsSystem = $false; IsReadOnly = $false; Size = 16GB; FriendlyName = 'Stick '; UniqueId = 'u'; SerialNumber = 's' }
+    $script:disks = @(foreach ($change in @{ Number = 0; BusType = 'NVMe'; IsBoot = $true }, @{ Number = 1 }, @{ Number = 2; FriendlyName = 'Externe Platte' }, @{ Number = 3; Size = 4GB }, @{ Number = 4; IsSystem = $true }, @{ Number = 5; IsReadOnly = $true }, @{ Number = 6; BusType = 'SATA' }) {
+        $d = $base.Clone(); foreach ($k in $change.Keys) { $d[$k] = $change[$k] }; [pscustomobject]$d
+    })
+    function Get-Disk { param($ErrorAction) $script:disks }
+    function Get-Partition { param($DiskNumber, $ErrorAction) [pscustomobject]@{ DriveLetter = 'X' } }
+    function Get-Volume { param($DriveLetter, $ErrorAction) [pscustomobject]@{ FileSystemLabel = 'FOTOS' } }
+    function Get-CimInstance { param($ClassName, $ErrorAction) foreach ($i in 0..6) { [pscustomobject]@{ Index = $i; MediaType = $(if ($i -eq 2) { 'External hard disk media' } elseif ($i -eq 0) { 'Fixed hard disk media' } else { 'Removable Media' }) } } }
+    $sticks = @(Get-ZtSticks)
+    Assert ($sticks.Count -eq 1 -and $sticks[0].Number -eq 1) (@($sticks.Number) -join ',')
+    Assert ($sticks[0].Title -eq 'Stick, 16 GB (X: FOTOS)') $sticks[0].Title
+    $key = $sticks[0].Key
+    Assert ((Get-ZtStick $key).Number -eq 1)
+    $script:disks[1].SerialNumber = 'anderer'
+    Assert-Throws { Get-ZtStick $key } 'Getauschter Stick wurde akzeptiert'
+    Assert-Throws { Get-ZtStick '' } 'Leere Auswahl wurde akzeptiert'
+}
+
 if ($onWindows -and (Test-ZtAdmin)) {
     Write-Host 'ISO bauen (nur Windows mit Adminrechten und Internet)'
     Test-That 'Aus einer ISO entsteht eine neue ISO mit Antwortdatei, das Original bleibt gleich' {
@@ -504,6 +524,53 @@ if ($onWindows -and (Test-ZtAdmin)) {
             foreach ($f in 'sources\boot.wim', 'ZeroTouchWin\unattend.json', 'ZeroTouchWin\src\FirstLogon.ps1') { Assert (Test-Path "$drive$f") $f }
         }
         finally { $null = Dismount-DiskImage -ImagePath $new }
+    }
+    Test-That 'Stick aus ISO: virtueller Datenträger wird gelöscht, beschrieben und die große install.wim geteilt' {
+        New-TestMedia
+        Remove-Item (Join-Path $media 'sources/install.esd')
+        $content = Join-Path $data 'wim-inhalt'; $null = New-Item -ItemType Directory $content
+        $random = New-Object Random 7
+        foreach ($i in 1..10) { $b = New-Object byte[] 3MB; $random.NextBytes($b); [IO.File]::WriteAllBytes("$content\$i.bin", $b) }
+        $null = Dism\New-WindowsImage -CapturePath $content -ImagePath (Join-Path $media 'sources\install.wim') -Name 'Test'
+        foreach ($f in 'boot/etfsboot.com', 'efi/microsoft/boot/efisys.bin') {
+            $null = New-Item -ItemType File -Force -Path (Join-Path $media $f)
+            [IO.File]::WriteAllBytes((Join-Path $media $f), (New-Object byte[] 4096))
+        }
+        $iso = Join-Path $data 'stick.iso'
+        $p = Start-Process (Get-ZtOscdimg) -ArgumentList (Get-ZtIsoArguments -Folder $media -Output $iso -Architecture 'amd64') -WindowStyle Hidden -PassThru
+        $null = $p.Handle; $p.WaitForExit()
+        $vhd = Join-Path $data 'stick.vhdx'
+        "create vdisk file=`"$vhd`" maximum=700 type=expandable`r`nselect vdisk file=`"$vhd`"`r`nattach vdisk" | Set-Content "$data\dp.txt" -Encoding ASCII
+        $out = & diskpart.exe /s "$data\dp.txt"
+        Assert ($LASTEXITCODE -eq 0) ($out -join ' ')
+        $limits = $script:ZtWimLimit, $script:ZtSplitMB
+        try {
+            $number = [int](Get-DiskImage -ImagePath $vhd).Number
+            # Vorher Daten im GPT-Format darauf, wie bei einem benutzten Stick.
+            Initialize-Disk -Number $number -PartitionStyle GPT
+            $null = New-Partition -DiskNumber $number -UseMaximumSize | Format-Volume -FileSystem NTFS -Confirm:$false
+            $script:fake = [pscustomobject]@{ Number = $number; Size = [double](Get-Disk -Number $number).Size; Title = 'Test'; Key = 'k' }
+            function Get-ZtSticks { $script:fake }
+            $script:ZtWimLimit = 10MB; $script:ZtSplitMB = 10
+            $script:fake.Size = 1MB
+            Assert-Throws { Invoke-ZtMediaJob -Mode stick -Path $iso -StickKey 'k' -Setup $setup -ActionIds 'app-bing' } 'Zu kleiner Stick'
+            Assert ([string](Get-Disk -Number $number).PartitionStyle -eq 'GPT') 'Trotz Fehler gelöscht'
+            $script:fake.Size = 700MB
+            $null = Invoke-ZtMediaJob -Mode stick -Path $iso -StickKey 'k' -Setup $setup -ActionIds 'app-bing', 'prog-vlc'
+            $letter = (Get-Partition -DiskNumber $number | Where-Object { $_.DriveLetter }).DriveLetter
+            Assert ([string](Get-Disk -Number $number).PartitionStyle -eq 'MBR' -and (Get-Volume -DriveLetter $letter).FileSystem -eq 'FAT32') 'Format'
+            foreach ($f in 'efi\boot\bootx64.efi', 'sources\boot.wim', 'autounattend.xml', 'ZeroTouchWin\unattend.json') { Assert (Test-Path "${letter}:\$f") $f }
+            $parts = @(Get-ChildItem "${letter}:\sources\install*.swm")
+            Assert ($parts.Count -ge 3 -and -not (Test-Path "${letter}:\sources\install.wim")) "$($parts.Count) Teile"
+            $restored = Join-Path $data 'wim-zurueck'; $null = New-Item -ItemType Directory $restored
+            $null = Dism\Expand-WindowsImage -ImagePath "${letter}:\sources\install.swm" -SplitImageFilePattern "${letter}:\sources\install*.swm" -Index 1 -ApplyPath $restored
+            foreach ($i in 1..10) { Assert ((Get-FileHash "$restored\$i.bin").Hash -eq (Get-FileHash "$content\$i.bin").Hash) "Inhalt $i" }
+            Assert (-not (Get-DiskImage -ImagePath $iso).Attached) 'ISO noch eingehängt'
+        }
+        finally {
+            $script:ZtWimLimit, $script:ZtSplitMB = $limits
+            $null = Dismount-DiskImage -ImagePath $vhd
+        }
     }
 }
 
@@ -547,6 +614,25 @@ if ($onWindows) {
         Export-ZtWizardChoices
         Initialize-ZtWizard
         Assert ($script:ZtWiz.Checks['prog-vlc'].IsChecked -and $script:ZtWiz.EditionBox.SelectedItem.Tag -eq 'pro' -and $script:ZtWiz.AskRadio.IsChecked) 'Auswahl nicht gemerkt'
+    }
+    Test-That 'Assistent: Stick wird nie ohne Auswahl und Bestätigung gelöscht' {
+        function Get-ZtSticks { [pscustomobject]@{ Number = 9; Title = 'Teststick, 16 GB'; Key = 'k9' } }
+        Initialize-ZtWizard
+        $wiz = $script:ZtWiz
+        $wiz.StickRadio.IsChecked = $true
+        Update-ZtStickList
+        Assert ($wiz.StickBox.Items.Count -eq 1 -and -not $wiz.StickBox.SelectedItem) 'Darf nicht vorausgewählt sein'
+        $wiz.IsoBox.Text = 'C:\x.iso'; Step-ZtWizard
+        Assert ($script:ZtWizPage -eq 1 -and $wiz.ErrorText.Text -match 'Stick') $wiz.ErrorText.Text
+        $wiz.StickBox.SelectedIndex = 0
+        1..5 | ForEach-Object { Step-ZtWizard }
+        Assert ($script:ZtWizPage -eq 6 -and $wiz.SummaryText.Text -match 'Teststick.*GELÖSCHT') $wiz.SummaryText.Text
+        function Confirm-ZtErase { $false }
+        Step-ZtWizard
+        Assert (-not $script:ZtWizResult) 'Ohne Bestätigung gestartet'
+        function Confirm-ZtErase { $true }
+        Step-ZtWizard
+        Assert ($script:ZtWizResult.Mode -eq 'stick' -and $script:ZtWizResult.Media.StickKey -eq 'k9' -and $script:ZtWizResult.Media.Path -eq 'C:\x.iso')
     }
     Test-That 'Willkommensfenster: prüft den Namen und übernimmt die Wünsche' {
         Initialize-ZtWelcome -ActionIds 'app-bing', 'ui-dunkel', 'prog-vlc', 'prog-7zip'

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.3.0
+
+- Startfähigen USB-Stick direkt aus der Windows-ISO erstellen, ohne Rufus oder Media Creation Tool
+
 ## 0.2.0
 
 - Prüfsumme der ISO wird mit den Werten von Microsoft verglichen, mit Warnung bei Abweichung
