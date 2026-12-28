@@ -29,7 +29,8 @@
             throw 'The downloaded file does not match the SHA256 checksum on GitHub. Nothing was started.'
         }
 
-        $folder = Join-Path $env:LOCALAPPDATA "ZeroTouchWin\App\$name"
+        # A folder of its own for each start. ZeroTouchWin removes it after closing.
+        $folder = Join-Path $env:LOCALAPPDATA "ZeroTouchWin\App\$name-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
         Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
         $archive = [IO.Compression.ZipFile]::OpenRead($zip)
         try {

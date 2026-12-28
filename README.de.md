@@ -17,7 +17,7 @@ irm https://wladermisch.github.io/ZeroTouchWin/start.ps1 | iex
 ```
 
 [Dieses Skript](docs/start.ps1) lädt das neueste Release, vergleicht die SHA256-Summe mit GitHub und startet es.
-Danach fragt Windows nach Administratorrechten. Die Dateien liegen in `%LOCALAPPDATA%\ZeroTouchWin\App`.
+Danach fragt Windows nach Administratorrechten. Nach dem Schließen werden die Programmdateien wieder entfernt.
 
 **Mit der ZIP-Datei:**
 
@@ -139,7 +139,7 @@ Rückgabecodes: `0` erfolgreich, `1` abgebrochen, `2` einzelne Aktionen fehlgesc
 - Das Windows-Abbild von Microsoft bleibt unverändert, die Hardwareprüfung (TPM, Secure Boot) ebenfalls.
 - Defender, Windows Update, Edge, WebView2 und der Store bleiben erhalten. Es gibt keinen Registry-Cleaner.
 
-Protokoll, Bericht und Sicherung liegen in `%LOCALAPPDATA%\ZeroTouchWin`.
+Protokoll, Bericht, Sicherung und gemerkte Einstellungen liegen in `%LOCALAPPDATA%\ZeroTouchWin`. Alles andere wird nach dem Schließen entfernt.
 
 ## Grenzen
 

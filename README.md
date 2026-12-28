@@ -17,7 +17,7 @@ irm https://wladermisch.github.io/ZeroTouchWin/start.ps1 | iex
 ```
 
 [This script](docs/start.ps1) downloads the latest release, compares its SHA256 checksum with GitHub and starts it.
-Windows then asks for administrator rights. The files are kept in `%LOCALAPPDATA%\ZeroTouchWin\App`.
+Windows then asks for administrator rights. The program files are removed again after closing.
 
 **With the ZIP file:**
 
@@ -136,7 +136,7 @@ Exit codes: `0` success, `1` aborted, `2` some actions failed.
 - Microsoft's Windows image stays unchanged, and so does the hardware check (TPM, Secure Boot).
 - Defender, Windows Update, Edge, WebView2 and the Store stay. There is no registry cleaner.
 
-Log, report and backup are stored in `%LOCALAPPDATA%\ZeroTouchWin`.
+Log, report, backup and remembered settings are stored in `%LOCALAPPDATA%\ZeroTouchWin`. Everything else is removed after closing.
 
 ## Limits
 

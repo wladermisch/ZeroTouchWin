@@ -114,7 +114,7 @@ function Invoke-ZtFirstLogon {
     $missing = @(Invoke-ZtPrograms -ActionIds $programs -WaitMinutes 5)
 
     $rest = @($apps) + @($missing)
-    if ($rest.Count) { Set-ZtPending -ActionIds $rest -Attempt 0 } else { Unregister-ZtResume }
+    if ($rest.Count) { Set-ZtPending -ActionIds $rest -Attempt 0 } else { Unregister-ZtResume; $script:ZtSetupFinished = $true }
     Complete-ZtAccount
     Write-Zt (Get-ZtText 'first.done') -Level ok
     Restart-ZtComputer
@@ -137,6 +137,8 @@ function Invoke-ZtResume {
 
     if ($missing.Count -eq 0) {
         Unregister-ZtResume
+        # Erst jetzt braucht der PC das Programm nicht mehr, siehe Start-ZtCleanup.
+        $script:ZtSetupFinished = $true
         Write-Zt (Get-ZtText 'first.allDone') -Level ok
     }
     elseif ($attempt -ge $script:ZtMaxResumes) {

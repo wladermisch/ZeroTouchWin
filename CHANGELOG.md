@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+- ZeroTouchWin cleans up after closing: program files from the start command, downloaded helpers and leftovers of cancelled runs
+- On a newly installed PC, the program folder is removed once everything is set up
+- Logs, reports, backups for undo and remembered settings stay
+
 ## 0.8.0
 
 - Several profiles on one USB drive or ISO: save them in the last step of the wizard, then choose one on the new PC

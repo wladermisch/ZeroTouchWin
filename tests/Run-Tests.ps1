@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync -Language 'de'
@@ -124,6 +124,38 @@ Test-That 'Startbefehl: startet nur mit passender Prüfsumme und räumt auf' {
         Assert ($env:PSModulePath -eq $oldModules) 'Modulpfad verändert'
     }
     finally { $env:LOCALAPPDATA = $oldLocal; $env:PSModulePath = $oldModules }
+}
+Test-That 'Aufräumen: nur eigene Reste, Protokolle und Einstellungen bleiben' {
+    $base = Join-Path $data "auf'räumen/ZeroTouchWin"
+    $own = Join-Path $base 'App/ZeroTouchWin-1.0.0-neu'
+    $null = New-Item -ItemType Directory -Force (Join-Path $own 'ZeroTouchWin/src'), (Join-Path $base 'App/alt'), (Join-Path $base 'App/frisch'), (Join-Path $base 'webview2/profil'), (Join-Path $base 'treiber_1'), (Join-Path $base 'iso_1')
+    (Get-Item (Join-Path $base 'App/alt')).CreationTime = (Get-Date).AddHours(-3)
+    $keep = 'log_1.txt', 'report_1.html', 'backup_1.json', 'profile.json', 'assistent.json', 'iso-hashes.json', 'design.txt'
+    foreach ($name in $keep + 'oscdimg.exe') { 'x' | Set-Content (Join-Path $base $name) }
+    Assert ((Get-ZtOwnFolder (Join-Path $own 'ZeroTouchWin')) -eq $own) 'Startbefehl'
+    $oldPrograms = $env:ProgramFiles
+    try {
+        $env:ProgramFiles = Join-Path $data 'Programme'
+        $installed = Join-Path $env:ProgramFiles 'ZeroTouchWin'
+        foreach ($foreign in 'C:\Users\x\Downloads\ZeroTouchWin', 'D:\App\ZeroTouchWin', $root) { Assert (-not (Get-ZtOwnFolder $foreign $true)) $foreign }
+        Assert (-not (Get-ZtOwnFolder $installed $false)) 'Einrichtung läuft noch'
+        Assert ((Get-ZtOwnFolder $installed $true) -eq $installed) 'Einrichtung fertig'
+    }
+    finally { $env:ProgramFiles = $oldPrograms }
+    $names = @(Get-ZtLeftovers $base | ForEach-Object { Split-Path $_ -Leaf } | Sort-Object)
+    if ($env:OS -eq 'Windows_NT') {
+        Assert (($names -join ',') -eq 'alt,iso_1,oscdimg.exe,treiber_1,webview2') ($names -join ',')
+        # Der echte Helfer: Er wartet auf das Ende eines Prozesses und löscht erst dann.
+        $wait = Start-Process powershell.exe -ArgumentList '-NoProfile -Command Start-Sleep 6' -WindowStyle Hidden -PassThru
+        function Start-Process { param($FilePath, $WindowStyle, $WorkingDirectory, $ArgumentList) Microsoft.PowerShell.Management\Start-Process $FilePath -WindowStyle Hidden -WorkingDirectory $WorkingDirectory -ArgumentList $ArgumentList.Replace("-Id $PID ", "-Id $($wait.Id) ") }
+        Start-ZtCleanup -Root (Join-Path $own 'ZeroTouchWin') -DataDir $base
+        Start-Sleep 2; Assert (Test-Path $own) 'Zu früh gelöscht'
+        foreach ($i in 1..30) { Start-Sleep 1; if (-not (Test-Path $own) -and -not (Test-Path (Join-Path $base 'webview2'))) { break } }
+        Start-Sleep 2
+        $rest = @(Get-ChildItem $base -Force | ForEach-Object { $_.Name } | Sort-Object)
+        Assert (($rest -join ',') -eq ((@($keep) + 'App' | Sort-Object) -join ',')) ($rest -join ',')
+        Assert ((@(Get-ChildItem (Join-Path $base 'App')).Name -join ',') -eq 'frisch') 'Ein frischer Ordner muss bleiben'
+    }
 }
 Test-That 'Design: nur benannte Farben, beide Paletten vollständig und gut lesbar' {
     $names = @($script:ZtThemes.dark.Keys | Sort-Object)

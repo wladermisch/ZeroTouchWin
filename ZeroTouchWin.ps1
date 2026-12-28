@@ -27,7 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
 # Kennungen in den Dateien bleiben deutsch, damit gespeicherte Einstellungen weiter passen.
 $presetId = switch ($Preset) { 'recommended' { 'empfohlen' } 'thorough' { 'gruendlich' } default { $Preset } }
 $headless = $Preset -or $Undo -or $FirstLogon -or $Resume
@@ -67,6 +67,7 @@ try {
         $Host.UI.RawUI.WindowTitle = (Get-ZtText 'app.setupTitle')
         if ($FirstLogon) { Invoke-ZtFirstLogon } else { Invoke-ZtResume }
         Start-Sleep -Seconds 10
+        Start-ZtCleanup -Root $PSScriptRoot -DataDir $script:ZtDataDir -Finished ([bool]$script:ZtSetupFinished)
         exit 0
     }
     if ($Undo) { $result = Invoke-ZtUndo }
@@ -74,8 +75,10 @@ try {
         $ids = @((Get-ZtPresets | Where-Object { $_.id -eq $presetId }).actions)
         $result = Invoke-ZtRun -ActionIds $ids -DryRun:$DryRun -NoRestorePoint:$NoRestorePoint
     }
-    else { Show-ZtWindow; exit 0 }
+    else { Show-ZtWindow }
 
+    Start-ZtCleanup -Root $PSScriptRoot -DataDir $script:ZtDataDir
+    if (-not $headless) { exit 0 }
     if ($result.Failed -gt 0) { exit 2 }
     exit 0
 }
@@ -83,5 +86,6 @@ catch {
     if ($script:ZtLogPath) { Write-Zt $_.Exception.Message -Level error }
     Show-ZtFatal $_.Exception.Message
     if ($FirstLogon -or $Resume) { Start-Sleep -Seconds 60 }
+    else { Start-ZtCleanup -Root $PSScriptRoot -DataDir $script:ZtDataDir }
     exit 1
 }
