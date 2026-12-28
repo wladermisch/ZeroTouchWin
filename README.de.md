@@ -10,6 +10,17 @@ anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt 
 
 ## Starten
 
+**Mit einem Befehl:** Rechtsklick auf den Startknopf, Terminal oder PowerShell öffnen und ausführen:
+
+```powershell
+irm https://wladermisch.github.io/ZeroTouchWin/start.ps1 | iex
+```
+
+[Dieses Skript](docs/start.ps1) lädt das neueste Release, vergleicht die SHA256-Summe mit GitHub und startet es.
+Danach fragt Windows nach Administratorrechten. Die Dateien liegen in `%LOCALAPPDATA%\ZeroTouchWin\App`.
+
+**Mit der ZIP-Datei:**
+
 1. ZIP-Datei der [neuesten Version](https://github.com/wladermisch/ZeroTouchWin/releases/latest) laden und vollständig entpacken.
 2. `Start.bat` doppelklicken und die Administratorabfrage bestätigen.
    Die Dateien sind nicht signiert, Windows kann deshalb vor dem Start warnen.

@@ -169,6 +169,14 @@
           <li>Double-click <code>Start.bat</code> and confirm the administrator prompt.</li>
           <li>Clean up this PC or create a USB drive.</li>
         </ol>
+        <div class="command">
+          <p id="command-label">Or start it without a manual download. Open Terminal or PowerShell and run:</p>
+          <div class="command-row">
+            <code id="command" tabindex="0" aria-labelledby="command-label">irm https://wladermisch.github.io/ZeroTouchWin/start.ps1 | iex</code>
+            <button type="button" class="button primary compact" data-copy="command" data-done="Copied" aria-live="polite">Copy</button>
+          </div>
+          <p class="fine">This gets the latest release from GitHub and checks its SHA256 checksum before starting. <a href="https://github.com/wladermisch/ZeroTouchWin/blob/main/docs/start.ps1">See the script</a></p>
+        </div>
       </div>
     </main>
     <footer class="footer">

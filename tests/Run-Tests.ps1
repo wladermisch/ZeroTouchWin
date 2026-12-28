@@ -80,6 +80,8 @@ Test-That 'Alle Skripte sind fehlerfrei lesbar und haben ein BOM (nötig für Um
         $cut = @($tokens | Where-Object { [string]$_.Kind -eq 'StringExpandable' -and $_.Text -match '^[\u201C-\u201E]|[\u201C-\u201E]$' })
         Assert ($cut.Count -eq 0) "$($f.Name): typografisches Anführungszeichen beendet Text: $($cut.Text)"
         $b = [IO.File]::ReadAllBytes($f.FullName)
+        # Der Startbefehl geht als Text direkt in iex, dort würde ein BOM stören.
+        if ($f.Name -eq 'start.ps1') { Assert (@($b | Where-Object { $_ -gt 126 }).Count -eq 0) 'start.ps1: nur ASCII'; continue }
         Assert ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) "$($f.Name): BOM fehlt"
     }
 }
@@ -89,6 +91,39 @@ Test-That 'Start.bat startet das Programm, keine Datei des Pakets ist leer' {
     foreach ($item in 'ZeroTouchWin.ps1', 'Start.bat', 'src', 'config', 'lang', 'ui', 'README.md', 'LICENSE') {
         foreach ($f in Get-ChildItem (Join-Path $root $item) -Recurse -File) { Assert ($f.Length -gt 50) "$($f.Name) ist leer" }
     }
+}
+Test-That 'Startbefehl: startet nur mit passender Prüfsumme und räumt auf' {
+    $text = [IO.File]::ReadAllText((Join-Path $root 'docs/start.ps1'))
+    $oldLocal = $env:LOCALAPPDATA; $oldModules = $env:PSModulePath
+    $env:LOCALAPPDATA = Join-Path $data 'startbefehl'
+    $source = Join-Path $data 'startpaket/ZeroTouchWin'
+    $null = New-Item -ItemType Directory -Force (Join-Path $source 'src'), $env:LOCALAPPDATA
+    'bat' | Set-Content (Join-Path $source 'Start.bat'); 'core' | Set-Content (Join-Path $source 'src/Core.ps1')
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $script:startZip = Join-Path $data 'startpaket.zip'
+    [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $data 'startpaket'), $script:startZip)
+    function Invoke-RestMethod { [pscustomobject]@{ assets = @([pscustomobject]@{ name = 'ZeroTouchWin-9.9.9.zip'; digest = $script:startDigest; browser_download_url = 'x' }) } }
+    function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec) $script:startTemp = $OutFile; Copy-Item $script:startZip $OutFile }
+    function Start-Process { param($FilePath, $WindowStyle) $script:startFile = $FilePath }
+    function Write-Host { param($Object, $ForegroundColor) $script:startText += "$Object`n" }
+    try {
+        $good = 'sha256:' + (Get-FileHash $script:startZip -Algorithm SHA256).Hash.ToLowerInvariant()
+        foreach ($bad in "sha256:$('0' * 64)", '', $null) {
+            $script:startDigest = $bad; $script:startFile = ''; $script:startTemp = ''; $script:startText = ''
+            Invoke-Expression $text
+            Assert (-not $script:startFile -and $script:startText -match 'SHA256' -and -not (Test-Path (Join-Path $env:LOCALAPPDATA 'ZeroTouchWin'))) "Falsche Prüfsumme '$bad'"
+            Assert (-not $script:startTemp -or -not (Test-Path $script:startTemp)) 'Datei blieb liegen'
+        }
+        # Zweimal, weil der Ordner beim nächsten Aufruf schon da ist.
+        foreach ($round in 1, 2) {
+            $script:startDigest = $good; $script:startFile = ''; $script:startText = ''
+            Invoke-Expression $text
+            Assert ($script:startFile -match 'Start\.bat$' -and (Test-Path (Join-Path (Split-Path $script:startFile.Replace('\', '/')) 'src/Core.ps1'))) $script:startText
+            Assert (-not (Test-Path $script:startTemp)) 'Datei blieb liegen'
+        }
+        Assert ($env:PSModulePath -eq $oldModules) 'Modulpfad verändert'
+    }
+    finally { $env:LOCALAPPDATA = $oldLocal; $env:PSModulePath = $oldModules }
 }
 Test-That 'Design: nur benannte Farben, beide Paletten vollständig und gut lesbar' {
     $names = @($script:ZtThemes.dark.Keys | Sort-Object)

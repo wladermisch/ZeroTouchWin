@@ -169,6 +169,14 @@
           <li><code>Start.bat</code> doppelklicken und die Administratorabfrage bestätigen.</li>
           <li>Diesen PC aufräumen oder einen Stick erstellen.</li>
         </ol>
+        <div class="command">
+          <p id="command-label">Oder ohne Download von Hand starten. Terminal oder PowerShell öffnen und ausführen:</p>
+          <div class="command-row">
+            <code id="command" tabindex="0" aria-labelledby="command-label">irm https://wladermisch.github.io/ZeroTouchWin/start.ps1 | iex</code>
+            <button type="button" class="button primary compact" data-copy="command" data-done="Kopiert" aria-live="polite">Kopieren</button>
+          </div>
+          <p class="fine">Das lädt das neueste Release von GitHub und vergleicht vor dem Start die SHA256-Summe. <a href="https://github.com/wladermisch/ZeroTouchWin/blob/main/docs/start.ps1">Skript ansehen</a></p>
+        </div>
       </div>
     </main>
     <footer class="footer">
