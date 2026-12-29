@@ -1,0 +1,13 @@
+# Bilder aus tests/Screenshots.ps1
+/shots/
+
+# Logs und Release-Pakete
+*.log
+/ZeroTouchWin*.zip
+
+# Betriebssystem und Editoren
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

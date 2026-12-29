@@ -20,7 +20,7 @@
     <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
       <CheckBox Name="PcCheck" ToolTip="@tip.driversPc" Content="@drivers.thisPc" Margin="0,0,0,12"/>
       <TextBlock Text="@drivers.ids" FontWeight="SemiBold" Margin="0,0,0,6"/>
-      <TextBox Name="IdBox" ToolTip="@tip.driversIds" Padding="6" Margin="0,0,0,12"/>
+      <TextBox Name="IdBox" AutomationProperties.Name="@drivers.ids" ToolTip="@tip.driversIds" Padding="6" Margin="0,0,0,12"/>
       <DockPanel>
         <Button Name="FolderButton" ToolTip="@tip.driversFolder" DockPanel.Dock="Left" Content="@drivers.folder"/>
         <Button Name="FolderClearButton" DockPanel.Dock="Right" Content="@common.remove" Margin="8,0,0,0"/>

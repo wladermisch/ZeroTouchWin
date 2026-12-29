@@ -68,8 +68,8 @@
       </DockPanel>
     </Border>
 
-    <ProgressBar Name="Progress" Grid.Row="1" Grid.ColumnSpan="3" Height="6" Margin="0,16,0,8"/>
-    <TextBox Name="LogBox" Grid.Row="2" Grid.ColumnSpan="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+    <ProgressBar Name="Progress" AutomationProperties.Name="@main.progress" Grid.Row="1" Grid.ColumnSpan="3" Height="6" Margin="0,16,0,8"/>
+    <TextBox Name="LogBox" AutomationProperties.Name="@main.log" Grid.Row="2" Grid.ColumnSpan="3" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
              Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" Padding="8" FontFamily="Consolas" FontSize="12"/>
     <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,14,0,0" LastChildFill="False">
       <Button Name="ThemeButton" ToolTip="@tip.theme" DockPanel.Dock="Left" Content="@main.light" Margin="0,0,8,0"/>

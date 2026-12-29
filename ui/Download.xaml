@@ -16,7 +16,7 @@
       <Button Name="ResumeButton" DockPanel.Dock="Right" Content="@download.resume" Visibility="Collapsed" Margin="8,0,0,0"/>
       <StackPanel VerticalAlignment="Center">
         <TextBlock Name="StatusText" TextWrapping="Wrap" Text="@download.idle"/>
-        <ProgressBar Name="Progress" Height="6" Margin="0,6,0,0"/>
+        <ProgressBar Name="Progress" AutomationProperties.LabeledBy="{Binding ElementName=StatusText}" Height="6" Margin="0,6,0,0"/>
       </StackPanel>
     </DockPanel>
     <Border Name="WebHost" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Panel}"/>
