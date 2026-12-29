@@ -20,7 +20,7 @@
         </StackPanel>
         <StackPanel Name="PersonPanel">
           <TextBlock Text="@welcome.name" FontWeight="SemiBold" Margin="0,0,0,6"/>
-          <TextBox Name="NameBox" ToolTip="@tip.user" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
+          <TextBox Name="NameBox" AutomationProperties.Name="@welcome.name" ToolTip="@tip.user" MaxLength="20" Padding="8" FontSize="16" Margin="0,0,0,6"/>
           <TextBlock Text="@welcome.nameHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           <TextBlock Text="@welcome.theme" FontWeight="SemiBold" Margin="0,0,0,6"/>
           <StackPanel Orientation="Horizontal" Margin="0,0,0,18">

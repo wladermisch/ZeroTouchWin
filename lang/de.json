@@ -378,6 +378,8 @@
   "main.light": "Helles Design",
   "main.load": "Laden ...",
   "main.loadHint": "Einstellungen aus einer Datei laden",
+  "main.log": "Protokoll",
+  "main.progress": "Fortschritt",
   "main.report": "Bericht öffnen",
   "main.restart": "Neu starten",
   "main.restartAsk": "Windows jetzt neu starten? Bitte vorher alles speichern.",

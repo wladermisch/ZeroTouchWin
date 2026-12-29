@@ -378,6 +378,8 @@
   "main.light": "Light theme",
   "main.load": "Load ...",
   "main.loadHint": "Load settings from a file",
+  "main.log": "Log",
+  "main.progress": "Progress",
   "main.report": "Open report",
   "main.restart": "Restart",
   "main.restartAsk": "Restart Windows now? Please save everything first.",

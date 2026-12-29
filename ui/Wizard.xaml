@@ -18,7 +18,7 @@
     </DockPanel>
     <StackPanel Name="StatusPanel" DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="Collapsed">
       <TextBlock Name="StatusText" TextWrapping="Wrap" FontSize="13"/>
-      <ProgressBar Name="StatusProgress" Height="6" Margin="0,6,0,0"/>
+      <ProgressBar Name="StatusProgress" AutomationProperties.LabeledBy="{Binding ElementName=StatusText}" Height="6" Margin="0,6,0,0"/>
     </StackPanel>
     <TextBlock Name="ErrorText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Error}" TextWrapping="Wrap" Margin="0,10,0,0"/>
     <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4">
@@ -54,7 +54,7 @@
             <RadioButton Name="IsoRadio" ToolTip="@tip.optIso" GroupName="Medium" Content="@wizard.optIso" Margin="0,0,0,20"/>
             <StackPanel Name="UsbPanel" Visibility="Collapsed">
               <TextBlock Text="@wizard.usbLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <ComboBox Name="DriveBox" ToolTip="@tip.drive" Padding="8,6" Margin="0,0,0,6"/>
+              <ComboBox Name="DriveBox" AutomationProperties.Name="@wizard.usbLabel" ToolTip="@tip.drive" Padding="8,6" Margin="0,0,0,6"/>
               <TextBlock Name="DriveHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,10"/>
               <StackPanel Orientation="Horizontal">
                 <Button Name="RefreshButton" ToolTip="@tip.refresh" Content="@common.refresh" Margin="0,0,8,0"/>
@@ -64,19 +64,19 @@
             </StackPanel>
             <StackPanel Name="IsoPanel">
               <TextBlock Text="@wizard.isoLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
-              <TextBox Name="IsoBox" IsReadOnly="True" Padding="6" Margin="0,0,0,10"/>
+              <TextBox Name="IsoBox" AutomationProperties.Name="@wizard.isoLabel" IsReadOnly="True" Padding="6" Margin="0,0,0,10"/>
               <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
                 <Button Name="IsoButton" ToolTip="@tip.isoPick" Content="@wizard.isoPick" Margin="0,0,8,0"/>
                 <Button Name="DownloadButton" ToolTip="@tip.isoDownload" Content="@wizard.isoDownload"/>
               </StackPanel>
-              <ProgressBar Name="CheckProgress" Height="6" Margin="0,0,0,8" Visibility="Collapsed"/>
+              <ProgressBar Name="CheckProgress" AutomationProperties.LabeledBy="{Binding ElementName=CheckText}" Height="6" Margin="0,0,0,8" Visibility="Collapsed"/>
               <TextBlock Name="CheckText" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Text="@wizard.isoHint"/>
             </StackPanel>
             <StackPanel Name="StickPanel" Margin="0,18,0,0">
               <TextBlock Text="@wizard.stickLabel" FontWeight="SemiBold" Margin="0,0,0,6"/>
               <DockPanel Margin="0,0,0,6">
                 <Button Name="StickRefreshButton" ToolTip="@tip.refresh" DockPanel.Dock="Right" Content="@common.refresh" Margin="8,0,0,0"/>
-                <ComboBox Name="StickBox" ToolTip="@tip.stick" Padding="8,6"/>
+                <ComboBox Name="StickBox" AutomationProperties.Name="@wizard.stickLabel" ToolTip="@tip.stick" Padding="8,6"/>
               </DockPanel>
               <TextBlock Name="StickHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
             </StackPanel>
@@ -89,7 +89,7 @@
           <StackPanel Name="Page3" Visibility="Collapsed">
             <TextBlock Text="@wizard.pcNote" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.region" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <ComboBox Name="RegionBox" ToolTip="@tip.region" Padding="8,6" Margin="0,0,0,18"/>
+            <ComboBox Name="RegionBox" AutomationProperties.Name="@wizard.region" ToolTip="@tip.region" Padding="8,6" Margin="0,0,0,18"/>
             <TextBlock Text="@wizard.drivers" FontWeight="SemiBold" Margin="0,0,0,6"/>
             <DockPanel Margin="0,0,0,6">
               <Button Name="DriverButton" ToolTip="@tip.drivers" DockPanel.Dock="Right" Content="@wizard.driversPick" Margin="8,0,0,0"/>
@@ -97,10 +97,10 @@
             </DockPanel>
             <TextBlock Text="@wizard.driversHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.edition" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <ComboBox Name="EditionBox" ToolTip="@tip.edition" Padding="8,6" Margin="0,0,0,6"/>
+            <ComboBox Name="EditionBox" AutomationProperties.Name="@wizard.edition" ToolTip="@tip.edition" Padding="8,6" Margin="0,0,0,6"/>
             <TextBlock Text="@wizard.editionHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
             <TextBlock Text="@wizard.computer" FontWeight="SemiBold" Margin="0,0,0,6"/>
-            <TextBox Name="ComputerBox" ToolTip="@tip.computer" MaxLength="15" Padding="6" Margin="0,0,0,6"/>
+            <TextBox Name="ComputerBox" AutomationProperties.Name="@wizard.computer" ToolTip="@tip.computer" MaxLength="15" Padding="6" Margin="0,0,0,6"/>
             <TextBlock Text="@wizard.computerHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           </StackPanel>
 
@@ -108,7 +108,7 @@
             <RadioButton Name="AskRadio" ToolTip="@tip.ask" GroupName="Account" IsChecked="True" Content="@wizard.ask" Margin="0,0,0,4"/>
             <TextBlock Text="@wizard.askHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13" Margin="20,0,0,18"/>
             <RadioButton Name="FixedRadio" ToolTip="@tip.fixed" GroupName="Account" Content="@wizard.fixed" Margin="0,0,0,8"/>
-            <TextBox Name="UserBox" ToolTip="@tip.user" MaxLength="20" Padding="6" Margin="20,0,0,20" IsEnabled="False"/>
+            <TextBox Name="UserBox" AutomationProperties.Name="@wizard.fixed" ToolTip="@tip.user" MaxLength="20" Padding="6" Margin="20,0,0,20" IsEnabled="False"/>
             <TextBlock Text="@wizard.passwordHint" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,16"/>
           </StackPanel>
 
