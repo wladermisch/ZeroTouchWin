@@ -678,7 +678,7 @@
   "summary.commands": "Eigene Befehle: {0} Zeilen",
   "tip.commands": "Eigene PowerShell-Befehle, die ausgeführt werden, wenn alles andere fertig ist.",
   "tip.commandsLoad": "Ersetzt den Text durch den Inhalt einer .ps1-Datei.",
-  "action.prog-office.text": "Word, Excel, PowerPoint und Outlook. Braucht ein Microsoft-365-Abo.",
+  "action.prog-office.text": "Word, Excel, PowerPoint und OneNote. Braucht ein Microsoft-365-Abo.",
   "step.office": "Microsoft Office von Microsoft laden und installieren",
   "tip.office": "Lädt den Installer direkt von Microsoft und installiert Microsoft 365 Apps ohne Rückfragen. Zum Aktivieren meldest du dich in Word mit deinem Microsoft-Konto an.\nEin vorhandenes Office bleibt. Entfernen geht in den Windows-Einstellungen unter Apps.",
   "office.timeout": "Microsoft Office war nach {0} Minuten noch nicht fertig installiert.",
