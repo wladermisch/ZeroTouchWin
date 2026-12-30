@@ -127,6 +127,7 @@
                 <TextBox Name="ProfileBox" ToolTip="@tip.profileName" MaxLength="40" Padding="6" AutomationProperties.Name="@tip.profileName"/>
               </DockPanel>
             </StackPanel>
+            <Button Name="CommandsButton" ToolTip="@tip.commands" HorizontalAlignment="Left" Margin="0,0,0,14"/>
             <TextBlock Name="SummaryText" TextWrapping="Wrap" LineHeight="24"/>
           </StackPanel>
         </Grid>

@@ -2,7 +2,7 @@
 param([Parameter(Mandatory)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Commands', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $root "src/$file.ps1") }
 $null = New-Item -ItemType Directory -Force $OutDir
 Initialize-Zt -Root $root -DataDir (Join-Path ([IO.Path]::GetTempPath()) "ZtShots_$PID") -Language 'en'
 
@@ -36,6 +36,9 @@ Set-ZtLanguage 'en'
 Initialize-ZtMessage -Text (Get-ZtText 'wizard.eraseAsk' 'SanDisk Ultra, 32 GB (E: FOTOS)') -Title (Get-ZtText 'wizard.erase') -Yes (Get-ZtText 'wizard.erase') -Danger
 Save-Window $script:ZtMsg.Window 'rueckfrage'
 $script:ZtMsg.Window.Close()
+Initialize-ZtCommandsWindow -Text "winget install --id Git.Git -e`r`nSet-TimeZone -Id 'W. Europe Standard Time'" -Hint (Get-ZtText 'commands.hintMedia')
+Save-Window $script:ZtCmd.Window 'befehle'
+$script:ZtCmd.Window.Close()
 # Ohne echte Laufwerke, sonst überschreibt die Suche den Beispielstick.
 function Start-ZtStickScan { }
 Initialize-ZtWizard

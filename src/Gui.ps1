@@ -108,8 +108,9 @@ function Initialize-ZtSearch {
 
 function Update-ZtCount {
     $count = (Get-ZtSelection).Count
-    $script:ZtUi.StartButton.Content = if ($count -eq 1) { (Get-ZtText 'main.startOne') } else { (Get-ZtText 'main.startMany' $count) }
-    $script:ZtUi.StartButton.IsEnabled = $count -gt 0
+    $own = @(Get-ZtCommandLines $script:ZtCommands).Count
+    $script:ZtUi.StartButton.Content = if ($count -eq 0 -and $own) { (Get-ZtText 'main.startCommands') } elseif ($count -eq 1) { (Get-ZtText 'main.startOne') } else { (Get-ZtText 'main.startMany' $count) }
+    $script:ZtUi.StartButton.IsEnabled = $count -gt 0 -or $own -gt 0
 }
 
 function Get-ZtSelection {
@@ -145,7 +146,7 @@ function Set-ZtBusy {
 }
 
 function Start-ZtWorker {
-    param([ValidateSet('run', 'undo', 'usb', 'stick', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{})
+    param([ValidateSet('run', 'undo', 'usb', 'stick', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{}, [string]$Commands)
     $ui = $script:ZtUi
     $ui.LogBox.Clear()
     $ui.Progress.Value = 0
@@ -158,7 +159,7 @@ function Start-ZtWorker {
     $script:ZtJob = [hashtable]::Synchronized(@{
         Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
         Cancel = $false; Done = $false; Result = $null; Error = $null
-        Mode = $Mode; Ids = $Ids; DryRun = $DryRun; NoRestorePoint = $NoRestorePoint; Media = $Media
+        Mode = $Mode; Ids = $Ids; Commands = $Commands; DryRun = $DryRun; NoRestorePoint = $NoRestorePoint; Media = $Media
         Root = $script:ZtRoot; DataDir = $script:ZtDataDir; Language = $script:ZtLanguage
     })
     $script:ZtRunspace = [runspacefactory]::CreateRunspace()
@@ -169,11 +170,11 @@ function Start-ZtWorker {
     $null = $script:ZtPs.AddScript({
         $ErrorActionPreference = 'Stop'
         try {
-            foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
+            foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Commands', 'Media', 'Drivers', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
             Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job -Language $job.Language
             $job.Result = switch ($job.Mode) {
                 'undo' { Invoke-ZtUndo }
-                'run' { Invoke-ZtRun -ActionIds $job.Ids -DryRun:$job.DryRun -NoRestorePoint:$job.NoRestorePoint }
+                'run' { Invoke-ZtRun -ActionIds $job.Ids -Commands $job.Commands -DryRun:$job.DryRun -NoRestorePoint:$job.NoRestorePoint }
                 default {
                     $media = $job.Media
                     Invoke-ZtMediaJob -Mode $job.Mode -ActionIds $job.Ids @media
@@ -251,14 +252,24 @@ function Initialize-ZtWindow {
         $script:ZtUi.PresetHint.Text = (Get-ZtText 'preset.custom')
         Update-ZtCount
     })
+    $ui.CommandsButton.Content = Get-ZtCommandsLabel $script:ZtCommands
+    $ui.CommandsButton.Add_Click({
+        $text = Show-ZtCommands -Owner $script:ZtUi.Window -Text $script:ZtCommands -Hint (Get-ZtText 'commands.hintHere')
+        if ($null -eq $text) { return }
+        $script:ZtCommands = $text
+        $script:ZtUi.CommandsButton.Content = Get-ZtCommandsLabel $text
+        Update-ZtCount
+    })
     $ui.StartButton.Add_Click({
         $ids = Get-ZtSelection
         $dry = [bool]$script:ZtUi.DryRunCheck.IsChecked
         if (-not $dry) {
             $text = (Get-ZtText 'main.runAsk' $ids.Count)
+            $own = @(Get-ZtCommandLines $script:ZtCommands).Count
+            if ($own) { $text += "`n`n$(Get-ZtText 'commands.runAsk' $own)" }
             if (-not (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes (Get-ZtText 'main.runYes'))) { return }
         }
-        Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked)
+        Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked) -Commands $script:ZtCommands
     })
     $ui.WizardButton.Add_Click({
         $request = Show-ZtWizard -Owner $script:ZtUi.Window

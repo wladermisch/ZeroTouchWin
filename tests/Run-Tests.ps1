@@ -14,7 +14,7 @@ function Test-That {
 function Assert { param($Condition, [string]$Text = 'Bedingung nicht erfüllt') if (-not $Condition) { throw $Text } }
 function Assert-Throws { param([scriptblock]$Body, [string]$Text) $threw = $false; try { $null = & $Body } catch { $threw = $true }; Assert $threw $Text }
 
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $root "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Commands', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $root "src/$file.ps1") }
 $data = Join-Path ([IO.Path]::GetTempPath()) "ZeroTouchWinTest_$([guid]::NewGuid().ToString('N'))"
 $script:sync = @{ Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Cancel = $false }
 Initialize-Zt -Root $root -DataDir $data -Sync $script:sync -Language 'de'
@@ -187,7 +187,7 @@ Test-That 'Design: dunkel ist Standard, die Wahl wird gemerkt' {
     Remove-Item (Join-Path $data 'design.txt')
 }
 Test-That 'Jedes in der Oberfläche benutzte Element steht im XAML' {
-    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)'); 'Drivers' = @('DriverWindow', '(?:\$drv|:ZtDrv)'); 'Message' = @('Theme', '(?:\$msg|:ZtMsg)') }
+    $files = @{ 'MainWindow' = @('Gui', '(?:\$ui|:ZtUi)'); 'Wizard' = @('Wizard', '(?:\$wiz|:ZtWiz)'); 'Welcome' = @('Welcome', '(?:\$welcome|:ZtWelcome)'); 'Download' = @('Download', '(?:\$dl|:ZtDl)'); 'Drivers' = @('DriverWindow', '(?:\$drv|:ZtDrv)'); 'Message' = @('Theme', '(?:\$msg|:ZtMsg)'); 'Commands' = @('Commands', '(?:\$cmd|:ZtCmd)') }
     foreach ($window in $files.Keys) {
         [xml]$xaml = (Get-Content (Join-Path $root "ui/$window.xaml") -Raw -Encoding UTF8).Replace('<!--STYLES-->', (Get-Content (Join-Path $root 'ui/Styles.xml') -Raw -Encoding UTF8))
         $names = @($xaml.SelectNodes('//*[@Name]') | ForEach-Object { $_.GetAttribute('Name') })
@@ -429,6 +429,35 @@ Test-That 'Zwei Läufe hintereinander behalten beide Berichte' {
     Use-Actions $null
 }
 
+Write-Host 'Eigene Befehle'
+function Get-Log { $item = $null; while ($script:sync.Events.TryDequeue([ref]$item)) { $item.Message } }
+Test-That 'Laufen zuletzt im eigenen Prozess, Ausgabe und Fehlercode landen im Lauf' {
+    $null = @(Get-Log)
+    Use-Actions @(New-Action 'a' @(@{ type = 'registry'; path = $key; name = 'Cmd'; kind = 'DWord'; value = 1 }))
+    $result = Invoke-ZtRun -ActionIds 'a' -Commands "Write-Host 'Grüße aus dem Befehl'`nif (`$true) {`n  'zweite Zeile'`n}" -NoRestorePoint
+    $log = @(Get-Log)
+    Assert ($result.Failed -eq 0) ($log -join '; ')
+    Assert ($result.Results[-1].Id -eq 'commands' -and $result.Results[-1].Status -eq 'ok')
+    Assert (@($log | Where-Object { $_ -match 'Grüße aus dem Befehl' }).Count -eq 1) ($log -join '; ')
+    Assert (@($log | Where-Object { $_ -match 'zweite Zeile' }).Count -eq 1)
+    foreach ($bad in 'exit 7', 'throw "kaputt"', 'if (') {
+        $result = Invoke-ZtRun -ActionIds @() -Commands $bad -NoRestorePoint
+        Assert ($result.Failed -eq 1) "Fehler nicht erkannt: $bad"
+    }
+    Assert (-not @(Get-ChildItem -LiteralPath $data -Filter 'commands_*.ps1').Count) 'Hilfsdatei blieb liegen'
+}
+Test-That 'Vorschau führt nichts aus, zu lange Befehle werden beendet' {
+    Use-Actions @()
+    $marker = Join-Path $data 'gelaufen.txt'
+    $result = Invoke-ZtRun -ActionIds @() -Commands "Set-Content -LiteralPath '$marker' -Value 1" -DryRun
+    Assert ($result.Results[0].Status -eq 'preview' -and -not (Test-Path -LiteralPath $marker))
+    Assert-Throws { Invoke-ZtCommands 'Start-Sleep -Seconds 60' -TimeoutMinutes 0.05 } 'Kein Abbruch nach Zeitablauf'
+}
+Test-That 'Schreibfehler fallen schon beim Eingeben auf' {
+    Assert (-not (Test-ZtCommandSyntax "Get-Date`nif (`$true) { 'a' }"))
+    Assert ((Test-ZtCommandSyntax "Get-Date`nif (") -match '2')
+}
+
 Write-Host 'Neue Schritte, Einstellungen, ISO-Prüfung'
 Test-That 'OneDrive bleibt, solange ein Konto verbunden ist' {
     function Test-ZtOneDriveInUse { $true }
@@ -612,6 +641,15 @@ Test-That 'Stick ergänzen, erneut beschreiben und wieder entfernen' {
     Assert ((Get-Content $answer -Raw) -match 'fremd') 'Fremde Antwortdatei muss zurückkommen'
     Assert (-not (Test-Path (Join-Path $media 'ZeroTouchWin')) -and (Test-Path (Join-Path $media 'privat.txt')))
 }
+Test-That 'Eigene Befehle kommen auf das Medium, ohne Befehle verschwindet die Datei wieder' {
+    New-TestMedia
+    $file = Join-Path $media 'ZeroTouchWin/commands.ps1'
+    $own = $setup | Select-Object *, @{ n = 'Commands'; e = { "'Grüße'" } }
+    Add-ZtToMedia -Path $media -Setup $own -ActionIds 'app-bing'
+    Assert (([IO.File]::ReadAllBytes($file)[0] -eq 0xEF) -and [IO.File]::ReadAllText($file) -eq "'Grüße'")
+    Add-ZtToMedia -Path $media -Setup $setup -ActionIds 'app-bing'
+    Assert (-not (Test-Path $file))
+}
 Test-That 'ISO-Aufruf ist für beide Architekturen richtig' {
     $a = Get-ZtIsoArguments -Folder 'C:\w d' -Output 'D:\o.iso' -Architecture 'amd64'
     Assert ($a.Contains('2#p0,e,b"C:\w d\boot\etfsboot.com"#pEF,e,b"C:\w d\efi\microsoft\boot\efisys.bin"')) $a
@@ -781,8 +819,9 @@ $realRoot = $script:ZtRoot
 $script:ZtRoot = Join-Path $data 'ziel'
 $null = New-Item -ItemType Directory $script:ZtRoot
 function Invoke-ZtRun {
-    param($ActionIds, [switch]$DryRun, [switch]$NoRestorePoint)
+    param($ActionIds, $Commands, [switch]$DryRun, [switch]$NoRestorePoint)
     $script:ran += $ActionIds
+    if ($Commands) { $script:ran += "befehle:$($Commands.Trim())" }
     [pscustomobject]@{ Results = @($ActionIds | ForEach-Object { [pscustomobject]@{ Id = $_; Status = $(if ($script:broken -contains $_) { 'failed' } else { 'ok' }) } }) }
 }
 function Wait-ZtInternet { param($Minutes) return $script:online }
@@ -818,6 +857,22 @@ Test-That 'Dauerhaft fehlschlagendes Programm endet nach fünf Versuchen' {
     while ($script:taskOn -and $n -lt 20) { Invoke-ZtResume; $n++ }
     $script:broken = @()
     Assert ($n -eq 5) "Versuche: $n"
+}
+Test-That 'Eigene Befehle laufen erst ganz am Ende und nur einmal' {
+    $file = Join-Path $script:ZtRoot 'commands.ps1'
+    foreach ($broken in $null, 'prog-vlc') {
+        $script:broken = $broken; 'Get-Date' | Set-Content $file
+        Start-FirstLogon
+        Assert ((Test-Path $file) -and $script:ran -notcontains 'befehle:Get-Date') 'Zu früh'
+        $script:ran = @(); $n = 0
+        while ($script:taskOn -and $n -lt 20) { Invoke-ZtResume; $n++ }
+        Assert ($script:ran[-1] -eq 'befehle:Get-Date' -and @($script:ran -like 'befehle:*').Count -eq 1 -and -not (Test-Path $file)) ($script:ran -join ',')
+    }
+    $script:broken = @(); 'Get-Date' | Set-Content $file; $script:ran = @()
+    '{"version":1,"user":"x","actions":["ui-dunkel"]}' | Set-Content (Join-Path $script:ZtRoot 'unattend.json')
+    Remove-Item (Get-ZtPendingPath) -ErrorAction SilentlyContinue
+    Invoke-ZtFirstLogon
+    Assert (($script:ran -join ',') -eq 'ui-dunkel,befehle:Get-Date' -and -not (Test-Path $file)) ($script:ran -join ',')
 }
 Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlossen' {
     $script:account = 0
@@ -1145,6 +1200,24 @@ if ($onWindows) {
             Assert ($script:ZtWiz.Checks['driver-amd'].IsChecked -eq $case[1] -and $script:ZtWiz.Checks['app-bing'].IsChecked) "Übernahme $($case[0])"
         }
         Remove-Item $file
+    }
+    Test-That 'Eigene Befehle: Fenster prüft die Eingabe, Assistent und Hauptfenster übernehmen sie' {
+        Initialize-ZtCommandsWindow -Text 'if (' -Hint 'x'
+        $click = { $script:ZtCmd.OkButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Button]::ClickEvent))) }
+        & $click; Assert ($null -eq $script:ZtCmdResult -and $script:ZtCmd.ErrorText.Text) 'Schreibfehler übernommen'
+        $script:ZtCmd.CommandBox.Text = "Get-Date`r`nGet-Item ."; & $click
+        Assert ($script:ZtCmdResult -eq "Get-Date`r`nGet-Item .")
+        Initialize-ZtWizard
+        $script:ZtWizCommands = $script:ZtCmdResult
+        Assert ((Get-ZtWizardSetup).Commands -eq $script:ZtCmdResult -and (Get-ZtWizardSummary) -match 'Eigene Befehle: 2')
+        Export-ZtWizardChoices; Initialize-ZtWizard
+        Assert ($script:ZtWizCommands -eq "Get-Date`r`nGet-Item ." -and $script:ZtWiz.CommandsButton.Content -match '2') 'Nicht gemerkt'
+        Remove-Item (Join-Path $data 'assistent.json')
+        Initialize-ZtWindow
+        foreach ($check in $script:ZtUi.Checks.Values) { $check.IsChecked = $false }
+        $script:ZtCommands = 'Get-Date'; Update-ZtCount
+        Assert $script:ZtUi.StartButton.IsEnabled 'Nur Befehle müssen startbar sein'
+        $script:ZtCommands = ''
     }
     Test-That 'Assistent: mehrere Profile speichern, bearbeiten und auf das Medium geben' {
         Initialize-ZtWizard

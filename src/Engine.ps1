@@ -60,7 +60,8 @@ function Get-ZtLastBackup {
 
 function Invoke-ZtRun {
     param(
-        [Parameter(Mandatory)][string[]]$ActionIds,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds,
+        [string]$Commands,
         [switch]$DryRun,
         [switch]$NoRestorePoint
     )
@@ -115,6 +116,27 @@ function Invoke-ZtRun {
         if ($status -eq 'ok') { Write-Zt (Get-ZtText 'run.itemDone' $action.title) -Level ok }
         elseif ($status -eq 'unchanged') { Write-Zt (Get-ZtText 'run.itemUnchanged' $action.title) }
         $null = $results.Add([pscustomobject]@{ Id = $action.id; Title = $action.title; Category = $action.category; Status = $status; Errors = $errors })
+    }
+
+    # Eigene Befehle kommen erst, wenn alles andere durch ist.
+    if ($Commands.Trim() -and -not ($script:ZtSync -and $script:ZtSync.Cancel)) {
+        $title = Get-ZtText 'commands.title'
+        Write-Zt "$title ..."
+        $status = 'ok'
+        $errors = @()
+        if ($DryRun) {
+            foreach ($line in Get-ZtCommandLines $Commands) { Write-Zt "    $line" }
+            $status = 'preview'
+        }
+        else {
+            try { Invoke-ZtCommands $Commands; Write-Zt (Get-ZtText 'run.itemDone' $title) -Level ok }
+            catch {
+                $status = 'failed'
+                $errors += $_.Exception.Message
+                Write-Zt "    $($_.Exception.Message)" -Level error
+            }
+        }
+        $null = $results.Add([pscustomobject]@{ Id = 'commands'; Title = $title; Category = $title; Status = $status; Errors = $errors })
     }
 
     $report = Write-ZtReport -Results $results

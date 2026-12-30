@@ -21,7 +21,16 @@ function Initialize-ZtWizard {
     Select-ZtWizardPreset 'empfohlen'
     $script:ZtWizDrivers = Get-ZtDefaultDrivers
     $script:ZtWizProfiles = @(Get-ZtProfiles)
+    $script:ZtWizCommands = ''
     Import-ZtWizardChoices
+    $wiz.CommandsButton.Content = Get-ZtCommandsLabel $script:ZtWizCommands
+    $wiz.CommandsButton.Add_Click({
+        $text = Show-ZtCommands -Owner $script:ZtWiz.Window -Text $script:ZtWizCommands -Hint (Get-ZtText 'commands.hintMedia')
+        if ($null -eq $text) { return }
+        $script:ZtWizCommands = $text
+        $script:ZtWiz.CommandsButton.Content = Get-ZtCommandsLabel $text
+        Update-ZtWizardStatus
+    })
 
     foreach ($name in 'StickRadio', 'UsbRadio', 'IsoRadio') { $wiz[$name].Add_Checked({ Update-ZtWizardMedium }) }
     foreach ($name in 'AskRadio', 'FixedRadio') { $wiz[$name].Add_Checked({ $script:ZtWiz.UserBox.IsEnabled = [bool]$script:ZtWiz.FixedRadio.IsChecked }) }
@@ -419,6 +428,7 @@ function Get-ZtWizardSetup {
         Edition  = $wiz.EditionBox.SelectedItem.Tag
         Region   = $wiz.RegionBox.SelectedItem.Tag
         Profiles = @(Get-ZtWizardProfileChoice)
+        Commands = $script:ZtWizCommands
     }
 }
 
@@ -446,6 +456,7 @@ function Get-ZtWizardSummary {
             (Get-ZtText 'summary.actions' ($ids.Count - $programs.Count))
             if ($programs.Count) { (Get-ZtText 'summary.programs' ($programs -join ', ')) } else { (Get-ZtText 'summary.programsNone') }
         })
+        $(if (@(Get-ZtCommandLines $setup.Commands).Count) { (Get-ZtText 'summary.commands' @(Get-ZtCommandLines $setup.Commands).Count) })
         ''
         (Get-ZtText 'summary.note')
     )
@@ -535,6 +546,7 @@ function Export-ZtWizardChoices {
         version = 2; askUser = $setup.AskUser; user = $script:ZtWiz.UserBox.Text.Trim(); computer = $setup.Computer
         edition = $setup.Edition; region = $setup.Region; actions = @(Get-ZtWizardSelection)
         askProfile = [bool]$script:ZtWiz.ProfileCheck.IsChecked
+        commands = [string]$script:ZtWizCommands
         drivers = [ordered]@{
             hardware = @($script:ZtWizDrivers.Hardware); ids = @($script:ZtWizDrivers.Ids); folders = @($script:ZtWizDrivers.Folders)
             thisPc = [bool]$script:ZtWizDrivers.ThisPc; known = @(Get-ZtHardware | ForEach-Object { $_.id })
@@ -558,6 +570,7 @@ function Import-ZtWizardChoices {
     }
     foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
     $wiz.ProfileCheck.IsChecked = $saved.askProfile -eq $true
+    $script:ZtWizCommands = [string]$saved.commands
     $script:ZtWizDrivers = ConvertTo-ZtDriverChoice $saved.drivers
     # Bis 0.6.0 waren NVIDIA App und AMD Software nicht in jedem Profil. Einmal nachtragen, danach zählt die eigene Wahl.
     if ([int]$saved.version -lt 2) { foreach ($key in 'driver-nvidia', 'driver-amd') { $wiz.Checks[$key].IsChecked = $true } }

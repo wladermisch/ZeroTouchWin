@@ -93,6 +93,16 @@ Downloadseite veröffentlicht. Passt sie nicht, erscheint eine Warnung, du kanns
 - Für ISOs und Sticks aus dem Media Creation Tool veröffentlicht Microsoft keine Prüfsumme. Solche ISOs lösen die Warnung
   aus, obwohl sie in Ordnung sein können.
 
+### Eigene Befehle
+
+Du kannst eigene PowerShell-Befehle hinzufügen, die laufen, wenn alles andere fertig ist: im letzten Schritt des Assistenten
+für neue PCs oder über „Eigene Befehle“ für diesen PC. Eintippen oder eine `.ps1`-Datei laden.
+
+- Sie laufen als Administrator in einem eigenen PowerShell-Prozess. Rückfragen sind nicht möglich, nach 60 Minuten wird abgebrochen.
+- Am neuen PC laufen sie einmal, nach dem Nachlauf samt Programmen. Schlagen Programme auch nach fünf Versuchen fehl, laufen sie trotzdem.
+- Ausgabe und Fehler stehen im Protokoll. „Rückgängig“ macht sie nicht ungeschehen.
+- Sie stehen lesbar auf dem Stick oder in der ISO, also keine Passwörter eintragen. Gespeicherte Einstellungsdateien enthalten sie nicht.
+
 ## Diesen PC aufräumen
 
 Profil wählen, Auswahl prüfen, starten. „Nur Vorschau“ zeigt alles, ohne etwas zu ändern.

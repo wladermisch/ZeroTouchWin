@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Custom PowerShell commands that run once everything else is done, on this PC or on newly installed PCs
+
 ## 0.8.1
 
 - ZeroTouchWin cleans up after closing: program files from the start command, downloaded helpers and leftovers of cancelled runs

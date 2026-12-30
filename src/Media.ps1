@@ -325,6 +325,8 @@ function Add-ZtToMedia {
     $plan = [pscustomobject]@{ version = 1; askUser = [bool]$Setup.AskUser; user = $Setup.User; setupAccount = ''; actions = @($ActionIds); profiles = @($Setup.Profiles | Where-Object { $_ }) } | ConvertTo-Json -Depth 5
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $payload 'unattend.json'), $plan, $utf8)
+    # Mit BOM, sonst liest PowerShell 5.1 Umlaute falsch.
+    if (([string]$Setup.Commands).Trim()) { [IO.File]::WriteAllText((Join-Path $payload $script:ZtCommandsName), [string]$Setup.Commands, (New-Object Text.UTF8Encoding $true)) }
     Set-ZtMediaDrivers -Path $Path -DriverFolder $DriverFolder
     # Die Antwortdatei zuletzt: Ein halb beschriebener Stick startet so keine Automatik.
     [IO.File]::WriteAllText($answer, $xml, $utf8)

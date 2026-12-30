@@ -27,7 +27,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
+foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Commands', 'Media', 'Drivers', 'Stick', 'FirstLogon', 'Theme', 'Gui', 'Settings', 'IsoCheck', 'Download', 'DriverWindow', 'Wizard', 'Welcome', 'Update', 'Cleanup') { . (Join-Path $PSScriptRoot "src/$file.ps1") }
 # Kennungen in den Dateien bleiben deutsch, damit gespeicherte Einstellungen weiter passen.
 $presetId = switch ($Preset) { 'recommended' { 'empfohlen' } 'thorough' { 'gruendlich' } default { $Preset } }
 $headless = $Preset -or $Undo -or $FirstLogon -or $Resume

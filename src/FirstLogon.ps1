@@ -116,6 +116,7 @@ function Invoke-ZtFirstLogon {
     $rest = @($apps) + @($missing)
     if ($rest.Count) { Set-ZtPending -ActionIds $rest -Attempt 0 } else { Unregister-ZtResume; $script:ZtSetupFinished = $true }
     Complete-ZtAccount
+    if (-not $rest.Count) { Invoke-ZtOwnCommands }
     Write-Zt (Get-ZtText 'first.done') -Level ok
     Restart-ZtComputer
 }
@@ -139,16 +140,28 @@ function Invoke-ZtResume {
         Unregister-ZtResume
         # Erst jetzt braucht der PC das Programm nicht mehr, siehe Start-ZtCleanup.
         $script:ZtSetupFinished = $true
+        Invoke-ZtOwnCommands
         Write-Zt (Get-ZtText 'first.allDone') -Level ok
     }
     elseif ($attempt -ge $script:ZtMaxResumes) {
         Unregister-ZtResume
+        Invoke-ZtOwnCommands
         Write-Zt (Get-ZtText 'first.gaveUp' ($missing -join ', ') $script:ZtRoot) -Level error
     }
     else {
         Set-ZtPending -ActionIds $missing -Attempt $attempt
         Write-Zt (Get-ZtText 'first.open' ($missing -join ', ')) -Level warn
     }
+}
+
+# Die Befehle vom Ersteller des Mediums. Die Datei wird vorher gelöscht, damit sie auch dann nur
+# einmal laufen, wenn sie den PC selbst neu starten.
+function Invoke-ZtOwnCommands {
+    $file = Join-Path $script:ZtRoot $script:ZtCommandsName
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    $text = [IO.File]::ReadAllText($file)
+    Remove-Item -LiteralPath $file -Force
+    $null = Invoke-ZtRun -ActionIds @() -Commands $text -NoRestorePoint
 }
 
 # Das Konto entsteht ohne Passwort. Bei der nächsten Anmeldung verlangt Windows ein neues,

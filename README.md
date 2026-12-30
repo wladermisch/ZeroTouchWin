@@ -91,6 +91,16 @@ If it does not match, a warning appears, but you can continue.
 - Microsoft publishes no checksum for ISOs and drives made with the Media Creation Tool. Such ISOs trigger the warning
   even though they may be fine.
 
+### Custom commands
+
+You can add your own PowerShell commands, which run once everything else is done: in the last step of the wizard for new PCs,
+or with “Custom commands” for this PC. Type them in or load a `.ps1` file.
+
+- They run as administrator in their own PowerShell process. Questions are not possible, and they are stopped after 60 minutes.
+- On a new PC they run once, after the follow-up including the programs. If programs still fail after five attempts, they run anyway.
+- Output and errors are written to the log. “Undo” does not revert them.
+- They are stored readably on the drive or ISO, so do not put passwords in them. Saved settings files do not contain them.
+
 ## Cleaning up this PC
 
 Choose a profile, check the selection, start. “Preview only” shows everything without changing anything.
