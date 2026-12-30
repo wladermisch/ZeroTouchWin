@@ -1,0 +1,27 @@
+name: Office-Probe
+on:
+  push:
+    branches: [claude/inspiring-ramanujan-u6x4pq]
+permissions:
+  contents: read
+jobs:
+  office:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Office wirklich installieren
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in 'Core', 'Language', 'Steps', 'Engine') { . ".\src\$file.ps1" }
+          Initialize-Zt -Root $PWD.Path -DataDir "$env:TEMP\zt" -Language 'de'
+          $watch = [Diagnostics.Stopwatch]::StartNew()
+          "Vorher installiert: $(Test-ZtOfficeInstalled)"
+          try { "Ergebnis: $(Invoke-ZtOfficeStep -TimeoutMinutes 18)" }
+          finally {
+            "Dauer: $([int]$watch.Elapsed.TotalSeconds) s"
+            Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun' -ErrorAction SilentlyContinue | Format-List ExecutingScenario, LastScenario, LastScenarioResult
+            Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue | Format-List ProductReleaseIds, InstallationPath, ClientCulture, VersionToReport
+            Get-Process | Where-Object Name -match 'Office|C2R|setup' | Format-Table Name, Id
+          }

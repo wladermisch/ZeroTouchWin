@@ -5,7 +5,7 @@
 Windows 11, set up cleanly: remove promotional apps, adjust privacy, customize the interface, install programs.
 On an existing PC, or automatically right after installing Windows.
 
-> **Early version (0.8):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
+> **Early version (0.9):** So far the complete process has only been tested in a Hyper-V VM with Windows 11 Pro 25H2
 > (German, x64). Please try it in a virtual machine first and back up important data.
 
 ## Getting started
@@ -140,7 +140,7 @@ Exit codes: `0` success, `1` aborted, `2` some actions failed.
 - Every old value is saved before it is changed and can be restored.
 - At startup, ZeroTouchWin asks GitHub for the latest version number and only shows a note. This can be turned off in the window.
 - No third-party scripts are downloaded. Only these come from the internet: the selected programs (winget), NVIDIA App and
-  AMD Software with a verified signature of the manufacturer, and drivers, `oscdimg` and, for the download window, the browser
+  AMD Software and Microsoft Office with a verified signature of the manufacturer, and drivers, `oscdimg` and, for the download window, the browser
   component WebView2, all three from Microsoft and with a verified checksum.
 - There is no password on the drive or in the ISO.
 - Microsoft's Windows image stays unchanged, and so does the hardware check (TPM, Secure Boot).

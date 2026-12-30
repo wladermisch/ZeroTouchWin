@@ -22,6 +22,7 @@ function Get-ZtActions {
 function Get-ZtActionTip {
     param($Action)
     $types = @($Action.steps | ForEach-Object { $_.type })
+    if ($types -contains 'office') { return Get-ZtText 'tip.office' }
     if ($types -contains 'winget') { return Get-ZtText 'tip.winget' (@($Action.steps | Where-Object { $_.id } | ForEach-Object { $_.id }) -join ', ') }
     $undo = if ($types -contains 'appx') { 'tip.undoStore' } elseif ($types -contains 'onedrive') { 'tip.undoOnedrive' } elseif ($types -contains 'temp') { 'tip.undoTemp' } elseif ($types -contains 'vendor') { 'tip.undoVendor' } else { 'tip.undoYes' }
     return "$(Get-ZtText "action.$($Action.id).tip")`n$(Get-ZtText $undo)"
@@ -162,6 +163,7 @@ function Get-ZtStepText {
         'wallpaper' { return (Get-ZtText 'step.wallpaper') }
         'vendor' { return (Get-ZtText 'step.vendor' $script:ZtVendors[[string]$Step.vendor].Name) }
         'flowlauncher' { return (Get-ZtText 'step.flowlauncher') }
+        'office' { return (Get-ZtText 'step.office') }
     }
 }
 

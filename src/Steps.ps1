@@ -23,6 +23,7 @@ function Invoke-ZtStep {
         'wallpaper' { return Invoke-ZtWallpaperStep }
         'flowlauncher' { return Invoke-ZtFlowLauncherStep }
         'vendor' { return Invoke-ZtVendorStep $Step }
+        'office' { return Invoke-ZtOfficeStep }
         default { throw (Get-ZtText 'error.stepType' $Step.type) }
     }
 }
@@ -243,6 +244,55 @@ function Invoke-ZtVendorStep {
     }
     Copy-Item -LiteralPath $file -Destination $manual -ErrorAction Stop
     Write-Zt (Get-ZtText 'vendor.manual' $info.Name) -Level warn
+    return 'ok'
+}
+
+# --- Microsoft Office -----------------------------------------------------------
+
+# Der Online-Installer von Microsoft für Microsoft 365 Apps. Er installiert ohne Rückfragen, zeigt aber ein Fenster.
+$script:ZtOfficeUrl = 'https://c2rsetup.officeapps.live.com/c2r/download.aspx?ProductreleaseID=O365AppsBasicRetail&platform=x64&language={0}&version=O16GA'
+$script:ZtOfficePoll = 10
+$script:ZtOfficeConfig = 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
+
+# Fertig ist Office erst, wenn Word da ist und ClickToRun nichts mehr ausführt. Die Programme liegen schon vorher auf der Platte.
+function Test-ZtOfficeInstalled {
+    $path = Get-ZtRegValue -Path $script:ZtOfficeConfig -Name 'InstallationPath'
+    if (-not $path.Exists -or -not (Test-Path -LiteralPath (Join-Path $path.Value 'root\Office16\WINWORD.EXE'))) { return $false }
+    $running = Get-ZtRegValue -Path 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun' -Name 'ExecutingScenario'
+    return -not ($running.Exists -and $running.Value)
+}
+
+# In der Sprache von Windows. Kennt Microsoft sie nicht, auf Englisch.
+function Save-ZtOfficeSetup {
+    param([string]$Language = [Globalization.CultureInfo]::CurrentUICulture.Name)
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $file = Join-Path $script:ZtDataDir 'OfficeSetup.exe'
+    try { Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f $Language.ToLower()) -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop }
+    catch { Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f 'en-us') -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop }
+    $signature = Get-AuthenticodeSignature -LiteralPath $file
+    if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        Remove-Item -LiteralPath $file -Force
+        throw (Get-ZtText 'vendor.unsigned' 'Microsoft Office')
+    }
+    return $file
+}
+
+function Invoke-ZtOfficeStep {
+    param([double]$TimeoutMinutes = 45)
+    # Auch ein vorinstalliertes Office bleibt, wie es ist.
+    if (Test-ZtOfficeInstalled) { return 'unchanged' }
+    $file = Save-ZtOfficeSetup
+    $process = Start-Process -FilePath $file -PassThru
+    $null = $process.Handle
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    # Nicht auf das Ende des Programms warten: Sein Fenster bleibt am Schluss offen.
+    while (-not (Test-ZtOfficeInstalled)) {
+        if ($watch.Elapsed.TotalMinutes -ge $TimeoutMinutes) { throw (Get-ZtText 'office.timeout' $TimeoutMinutes) }
+        if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'office.cancelled') }
+        Start-Sleep -Seconds $script:ZtOfficePoll
+    }
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
     return 'ok'
 }
 

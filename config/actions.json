@@ -1331,6 +1331,17 @@
       ]
     },
     {
+      "id": "prog-office",
+      "category": "documents",
+      "name": "Microsoft Office",
+      "source": "Microsoft",
+      "steps": [
+        {
+          "type": "office"
+        }
+      ]
+    },
+    {
       "id": "prog-libreoffice",
       "category": "documents",
       "name": "LibreOffice",

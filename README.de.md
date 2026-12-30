@@ -5,7 +5,7 @@
 Windows 11 sauber eingerichtet: Werbe-Apps entfernen, Datenschutz einstellen, Oberfläche
 anpassen, Programme installieren. Auf einem fertigen PC oder automatisch direkt nach der Installation.
 
-> **Früher Stand (0.8):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
+> **Früher Stand (0.9):** Der komplette Ablauf ist bisher nur in einer Hyper-V-VM mit Windows 11 Pro 25H2 (Deutsch, x64)
 > getestet. Bitte vor dem Einsatz selbst in einer virtuellen Maschine ausprobieren und wichtige Daten sichern.
 
 ## Starten

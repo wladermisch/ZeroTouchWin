@@ -277,7 +277,7 @@ Test-That 'IDs sind eindeutig, alle Schritte sind vollständig' {
                 'appx' { Assert $s.name $a.id }
                 'winget' { Assert ($s.id -match '^[A-Za-z0-9.+_-]+$') $a.id }
                 'vendor' { Assert ($script:ZtVendors[[string]$s.vendor] -and (Get-ZtStepText $s)) $a.id }
-                { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper', 'flowlauncher' } { Assert (Get-ZtStepText $s) $a.id }
+                { $_ -in 'onedrive', 'hibernate', 'temp', 'wallpaper', 'flowlauncher', 'office' } { Assert (Get-ZtStepText $s) $a.id }
                 default { throw "Unbekannte Schrittart in $($a.id)" }
             }
         }
@@ -771,6 +771,21 @@ Test-That 'Grafikprogramme: nur bei passender Hardware, nicht doppelt, sonst Set
     $script:vendorThere = $false; $script:afterRun = $false
     Assert ((Invoke-ZtStep $step) -eq 'ok' -and (Test-Path (Get-ZtVendorManualPath 'AMD Software')) -and (Invoke-ZtStep $step) -eq 'unchanged' -and $script:started -eq 2) 'Desktop'
 }
+Test-That 'Office: vorhandenes bleibt, sonst installieren und auf das Ende warten' {
+    $keep = ${function:Test-ZtOfficeInstalled}
+    function Save-ZtOfficeSetup { $script:saved++; $f = Join-Path $data 'OfficeSetup.exe'; 'x' | Set-Content $f; return $f }
+    function Start-Process { param($FilePath, [switch]$PassThru) [pscustomobject]@{ Handle = 1 } }
+    $script:ZtOfficePoll = 0; $script:saved = 0
+    function Test-ZtOfficeInstalled { $true }
+    Assert ((Invoke-ZtOfficeStep) -eq 'unchanged' -and $script:saved -eq 0)
+    $script:checks = 0
+    function Test-ZtOfficeInstalled { $script:checks++; return $script:checks -gt 3 }
+    Assert ((Invoke-ZtOfficeStep) -eq 'ok' -and $script:saved -eq 1 -and $script:checks -eq 4)
+    function Test-ZtOfficeInstalled { $false }
+    Assert-Throws { Invoke-ZtOfficeStep -TimeoutMinutes 0 } 'Kein Abbruch nach Zeitablauf'
+    Assert (Test-ZtNeedsInternet 'prog-office')
+    $script:ZtOfficePoll = 10
+}
 Test-That 'Erste Anmeldung: Treiberprogramme warten wie Programme auf Internet' {
     foreach ($id in 'prog-vlc', 'driver-nvidia') { Assert (Test-ZtNeedsInternet $id) $id }
     foreach ($id in 'app-bing', 'ui-dunkel') { Assert (-not (Test-ZtNeedsInternet $id)) $id }
@@ -806,6 +821,9 @@ if ($onWindows) {
         $count = Export-ZtPcDrivers $folder
         foreach ($d in Get-ChildItem $folder -Directory) { Assert (Get-ChildItem $d.FullName -Recurse -Filter *.inf) $d.Name }
         Assert (@(Get-ChildItem $folder -Directory).Count -eq $count) "$count Treiber"
+    }
+    Test-That 'Echt: Office-Installer von Microsoft ist signiert, auch bei unbekannter Sprache' {
+        foreach ($language in 'de-DE', 'xx-XX') { $f = Save-ZtOfficeSetup -Language $language; Assert ((Get-Item $f).Length -gt 1MB) $language; Remove-Item $f }
     }
     Test-That 'Echt: AMD und NVIDIA liefern signierte Programme' {
         foreach ($vendor in 'amd', 'nvidia') { $f = Save-ZtVendorSetup $vendor; Write-Host "        $(Split-Path $f -Leaf), $([int]((Get-Item $f).Length / 1MB)) MB"; Remove-Item $f }
