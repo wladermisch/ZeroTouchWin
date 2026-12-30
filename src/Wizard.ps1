@@ -22,6 +22,7 @@ function Initialize-ZtWizard {
     $script:ZtWizDrivers = Get-ZtDefaultDrivers
     $script:ZtWizProfiles = @(Get-ZtProfiles)
     $script:ZtWizCommands = ''
+    Initialize-ZtOfficeBox -Box $wiz.OfficeBox -AutoText (Get-ZtText 'office.languageTarget')
     Import-ZtWizardChoices
     $wiz.CommandsButton.Content = Get-ZtCommandsLabel $script:ZtWizCommands
     $wiz.CommandsButton.Add_Click({
@@ -366,6 +367,7 @@ function Set-ZtWizardSettings {
         $script:ZtWizDrivers = @{ Hardware = $Settings.Drivers.Hardware; Ids = $Settings.Drivers.Ids; Folders = $script:ZtWizDrivers.Folders; ThisPc = $script:ZtWizDrivers.ThisPc }
         $wiz.DriverText.Text = Get-ZtDriverSummary $script:ZtWizDrivers
     }
+    if ($Settings.OfficeLanguage) { Select-ZtOfficeBox $wiz.OfficeBox $Settings.OfficeLanguage }
     Update-ZtWizardProfile (Get-ZtText 'preset.file')
 }
 
@@ -429,6 +431,7 @@ function Get-ZtWizardSetup {
         Region   = $wiz.RegionBox.SelectedItem.Tag
         Profiles = @(Get-ZtWizardProfileChoice)
         Commands = $script:ZtWizCommands
+        OfficeLanguage = [string]$wiz.OfficeBox.SelectedItem.Tag
     }
 }
 
@@ -547,6 +550,7 @@ function Export-ZtWizardChoices {
         edition = $setup.Edition; region = $setup.Region; actions = @(Get-ZtWizardSelection)
         askProfile = [bool]$script:ZtWiz.ProfileCheck.IsChecked
         commands = [string]$script:ZtWizCommands
+        officeLanguage = $setup.OfficeLanguage
         drivers = [ordered]@{
             hardware = @($script:ZtWizDrivers.Hardware); ids = @($script:ZtWizDrivers.Ids); folders = @($script:ZtWizDrivers.Folders)
             thisPc = [bool]$script:ZtWizDrivers.ThisPc; known = @(Get-ZtHardware | ForEach-Object { $_.id })
@@ -571,6 +575,7 @@ function Import-ZtWizardChoices {
     foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
     $wiz.ProfileCheck.IsChecked = $saved.askProfile -eq $true
     $script:ZtWizCommands = [string]$saved.commands
+    Select-ZtOfficeBox $wiz.OfficeBox ([string]$saved.officeLanguage)
     $script:ZtWizDrivers = ConvertTo-ZtDriverChoice $saved.drivers
     # Bis 0.6.0 waren NVIDIA App und AMD Software nicht in jedem Profil. Einmal nachtragen, danach zählt die eigene Wahl.
     if ([int]$saved.version -lt 2) { foreach ($key in 'driver-nvidia', 'driver-amd') { $wiz.Checks[$key].IsChecked = $true } }

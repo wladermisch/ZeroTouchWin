@@ -5,7 +5,7 @@ $script:ZtSettingsFormat = 'ZeroTouchWin-Einstellungen'
 function Export-ZtSettings {
     param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds, $Setup, [hashtable]$Drivers)
     $data = [ordered]@{ format = $script:ZtSettingsFormat; version = 1; actions = @($ActionIds | Sort-Object) }
-    if ($Setup) { $data.setup = [ordered]@{ askUser = [bool]$Setup.AskUser; edition = $Setup.Edition; region = $Setup.Region } }
+    if ($Setup) { $data.setup = [ordered]@{ askUser = [bool]$Setup.AskUser; edition = $Setup.Edition; region = $Setup.Region; officeLanguage = $Setup.OfficeLanguage } }
     # Eigene Ordner und die Treiber dieses PCs passen nur hier und bleiben draußen.
     if ($Drivers) { $data.drivers = [ordered]@{ hardware = @($Drivers.Hardware); ids = @($Drivers.Ids) } }
     [IO.File]::WriteAllText($Path, ([pscustomobject]$data | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
@@ -23,12 +23,13 @@ function Import-ZtSettings {
     $result = [pscustomobject]@{
         Actions = @($known | Where-Object { $wanted -contains $_ })
         Unknown = @($wanted | Where-Object { $known -notcontains $_ })
-        AskUser = $null; Edition = ''; Region = ''; Drivers = $null
+        AskUser = $null; Edition = ''; Region = ''; OfficeLanguage = ''; Drivers = $null
     }
     if ($data.setup) {
         if ($data.setup.askUser -is [bool]) { $result.AskUser = $data.setup.askUser }
         if ($script:ZtEditions.Contains([string]$data.setup.edition)) { $result.Edition = [string]$data.setup.edition }
         if ($script:ZtRegions.Contains([string]$data.setup.region)) { $result.Region = [string]$data.setup.region }
+        if ($script:ZtOfficeLanguages -contains [string]$data.setup.officeLanguage) { $result.OfficeLanguage = [string]$data.setup.officeLanguage }
     }
     if ($data.drivers) { $result.Drivers = ConvertTo-ZtDriverChoice ([pscustomobject]@{ hardware = $data.drivers.hardware; ids = $data.drivers.ids }) }
     return $result

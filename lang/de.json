@@ -682,5 +682,9 @@
   "step.office": "Microsoft Office von Microsoft laden und installieren",
   "tip.office": "Lädt den Installer direkt von Microsoft und installiert Microsoft 365 Apps ohne Rückfragen. Zum Aktivieren meldest du dich in Word mit deinem Microsoft-Konto an.\nEin vorhandenes Office bleibt. Entfernen geht in den Windows-Einstellungen unter Apps.",
   "office.timeout": "Microsoft Office war nach {0} Minuten noch nicht fertig installiert.",
-  "office.cancelled": "Nicht mehr auf Office gewartet. Die Installation von Microsoft läuft weiter."
+  "office.cancelled": "Nicht mehr auf Office gewartet. Die Installation von Microsoft läuft weiter.",
+  "office.language": "Office-Sprache",
+  "office.languageSystem": "Wie Windows ({0})",
+  "office.languageTarget": "Wie Windows am jeweiligen PC",
+  "tip.officeLanguage": "In dieser Sprache wird Microsoft Office installiert, falls du es auswählst."
 }

@@ -114,6 +114,8 @@
 
           <StackPanel Name="Page5" Visibility="Collapsed">
             <TextBlock Name="ProgramHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
+            <TextBlock Text="@office.language" FontWeight="SemiBold" Margin="0,14,0,6"/>
+            <ComboBox Name="OfficeBox" ToolTip="@tip.officeLanguage" AutomationProperties.Name="@office.language" Padding="8,6"/>
             <StackPanel Name="ProgramList"/>
           </StackPanel>
 

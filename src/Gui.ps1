@@ -146,7 +146,7 @@ function Set-ZtBusy {
 }
 
 function Start-ZtWorker {
-    param([ValidateSet('run', 'undo', 'usb', 'stick', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{}, [string]$Commands)
+    param([ValidateSet('run', 'undo', 'usb', 'stick', 'iso', 'clean')][string]$Mode, [string[]]$Ids = @(), [bool]$DryRun, [bool]$NoRestorePoint, [hashtable]$Media = @{}, [string]$Commands, [string]$OfficeLanguage)
     $ui = $script:ZtUi
     $ui.LogBox.Clear()
     $ui.Progress.Value = 0
@@ -159,7 +159,7 @@ function Start-ZtWorker {
     $script:ZtJob = [hashtable]::Synchronized(@{
         Events = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
         Cancel = $false; Done = $false; Result = $null; Error = $null
-        Mode = $Mode; Ids = $Ids; Commands = $Commands; DryRun = $DryRun; NoRestorePoint = $NoRestorePoint; Media = $Media
+        Mode = $Mode; Ids = $Ids; Commands = $Commands; OfficeLanguage = $OfficeLanguage; DryRun = $DryRun; NoRestorePoint = $NoRestorePoint; Media = $Media
         Root = $script:ZtRoot; DataDir = $script:ZtDataDir; Language = $script:ZtLanguage
     })
     $script:ZtRunspace = [runspacefactory]::CreateRunspace()
@@ -172,6 +172,7 @@ function Start-ZtWorker {
         try {
             foreach ($file in 'Core', 'Language', 'Steps', 'Engine', 'Commands', 'Media', 'Drivers', 'Stick') { . (Join-Path $job.Root "src/$file.ps1") }
             Initialize-Zt -Root $job.Root -DataDir $job.DataDir -Sync $job -Language $job.Language
+            $script:ZtOfficeLanguage = $job.OfficeLanguage
             $job.Result = switch ($job.Mode) {
                 'undo' { Invoke-ZtUndo }
                 'run' { Invoke-ZtRun -ActionIds $job.Ids -Commands $job.Commands -DryRun:$job.DryRun -NoRestorePoint:$job.NoRestorePoint }
@@ -260,6 +261,9 @@ function Initialize-ZtWindow {
         $script:ZtUi.CommandsButton.Content = Get-ZtCommandsLabel $text
         Update-ZtCount
     })
+    $system = [Globalization.CultureInfo]::GetCultureInfo((Resolve-ZtOfficeLanguage)).NativeName
+    Initialize-ZtOfficeBox -Box $ui.OfficeBox -AutoText (Get-ZtText 'office.languageSystem' $system) -Chosen $script:ZtOfficeLanguage
+    $ui.OfficeBox.Add_SelectionChanged({ $script:ZtOfficeLanguage = [string]$script:ZtUi.OfficeBox.SelectedItem.Tag })
     $ui.StartButton.Add_Click({
         $ids = Get-ZtSelection
         $dry = [bool]$script:ZtUi.DryRunCheck.IsChecked
@@ -269,7 +273,7 @@ function Initialize-ZtWindow {
             if ($own) { $text += "`n`n$(Get-ZtText 'commands.runAsk' $own)" }
             if (-not (Show-ZtMessage -Owner $script:ZtUi.Window -Text $text -Yes (Get-ZtText 'main.runYes'))) { return }
         }
-        Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked) -Commands $script:ZtCommands
+        Start-ZtWorker -Mode run -Ids $ids -DryRun $dry -NoRestorePoint (-not $script:ZtUi.RestoreCheck.IsChecked) -Commands $script:ZtCommands -OfficeLanguage $script:ZtOfficeLanguage
     })
     $ui.WizardButton.Add_Click({
         $request = Show-ZtWizard -Owner $script:ZtUi.Window

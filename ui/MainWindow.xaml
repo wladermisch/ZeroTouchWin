@@ -41,6 +41,8 @@
 
         <CheckBox Name="RestoreCheck" ToolTip="@tip.restorePoint" IsChecked="True" Content="@main.restorePoint" Margin="0,0,0,8"/>
         <CheckBox Name="DryRunCheck" ToolTip="@tip.dryRun" Content="@main.dryRun" Margin="0,0,0,8"/>
+        <TextBlock Text="@office.language" Margin="0,0,0,4"/>
+        <ComboBox Name="OfficeBox" ToolTip="@tip.officeLanguage" AutomationProperties.Name="@office.language" Padding="8,6" Margin="0,0,0,12"/>
         <Button Name="CommandsButton" ToolTip="@tip.commands" Margin="0,0,0,16"/>
         <Button Name="UndoButton" ToolTip="@tip.undo" Content="@main.undo" Margin="0,0,0,16"/>
         <CheckBox Name="UpdateCheck" ToolTip="@tip.updateCheck" Content="@main.updateCheck"/>

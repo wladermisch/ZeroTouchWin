@@ -786,6 +786,16 @@ Test-That 'Office: vorhandenes bleibt, sonst installieren und auf das Ende warte
     Assert (Test-ZtNeedsInternet 'prog-office')
     $script:ZtOfficePoll = 10
 }
+Test-That 'Office-Sprache: Wahl zählt, sonst Windows, unbekannte Region nimmt dieselbe Sprache' {
+    foreach ($case in @('fr-fr', 'de-DE', 'fr-fr'), @('', 'de-DE', 'de-de'), @('', 'de-AT', 'de-de'), @('', 'en-IE', 'en-us'), @('', 'fr-BE', 'fr-fr'), @('quatsch', 'xx-XX', 'en-us')) {
+        $result = Resolve-ZtOfficeLanguage -Chosen $case[0] -System $case[1]
+        Assert ($result -eq $case[2]) "$($case[0])/$($case[1]): $result"
+    }
+    foreach ($code in $script:ZtOfficeLanguages) { $null = [Globalization.CultureInfo]::GetCultureInfo($code) }
+    New-TestMedia
+    Add-ZtToMedia -Path $media -Setup ($setup | Select-Object *, @{ n = 'OfficeLanguage'; e = { 'fr-fr' } }) -ActionIds 'prog-office'
+    Assert ((Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')).officeLanguage -eq 'fr-fr')
+}
 Test-That 'Erste Anmeldung: Treiberprogramme warten wie Programme auf Internet' {
     foreach ($id in 'prog-vlc', 'driver-nvidia') { Assert (Test-ZtNeedsInternet $id) $id }
     foreach ($id in 'app-bing', 'ui-dunkel') { Assert (-not (Test-ZtNeedsInternet $id)) $id }

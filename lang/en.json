@@ -682,5 +682,9 @@
   "step.office": "Download and install Microsoft Office from Microsoft",
   "tip.office": "Downloads the installer directly from Microsoft and installs Microsoft 365 Apps without questions. To activate it, sign in to Word with your Microsoft account.\nAn existing Office stays. Remove it in Windows Settings under Apps.",
   "office.timeout": "Microsoft Office was not installed after {0} minutes.",
-  "office.cancelled": "Stopped waiting for Office. The installation by Microsoft continues."
+  "office.cancelled": "Stopped waiting for Office. The installation by Microsoft continues.",
+  "office.language": "Office language",
+  "office.languageSystem": "Same as Windows ({0})",
+  "office.languageTarget": "Same as Windows on each PC",
+  "tip.officeLanguage": "Microsoft Office is installed in this language, if you select it."
 }

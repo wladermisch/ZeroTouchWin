@@ -252,6 +252,41 @@ function Invoke-ZtVendorStep {
 # Der Online-Installer von Microsoft für Microsoft 365 Apps. Er installiert ohne Rückfragen, zeigt aber ein Fenster.
 $script:ZtOfficeUrl = 'https://c2rsetup.officeapps.live.com/c2r/download.aspx?ProductreleaseID=O365AppsBasicRetail&platform=x64&language={0}&version=O16GA'
 $script:ZtOfficePoll = 10
+# Sprachen, in denen es Office gibt. Leer bedeutet: wie Windows an dem PC, auf dem installiert wird.
+$script:ZtOfficeLanguages = -split 'ar-sa bg-bg cs-cz da-dk de-de el-gr en-gb en-us es-es es-mx et-ee fi-fi fr-ca fr-fr he-il hi-in hr-hr hu-hu id-id it-it ja-jp kk-kz ko-kr lt-lt lv-lv ms-my nb-no nl-nl pl-pl pt-br pt-pt ro-ro ru-ru sk-sk sl-si sr-latn-rs sv-se th-th tr-tr uk-ua vi-vn zh-cn zh-tw'
+$script:ZtOfficeLanguage = ''
+
+# Gewählte Sprache, sonst die von Windows. Gibt es die Region nicht, eine andere derselben Sprache (de-AT wird de-de).
+function Resolve-ZtOfficeLanguage {
+    param([string]$Chosen, [string]$System = [Globalization.CultureInfo]::CurrentUICulture.Name)
+    foreach ($code in $Chosen, $System) {
+        if ($code -and $script:ZtOfficeLanguages -contains $code) { return $code.ToLower() }
+    }
+    $prefix = ($System -split '-')[0]
+    # Bei mehreren Regionen die übliche zuerst.
+    foreach ($code in "$prefix-$prefix", 'en-us', 'pt-br', 'sv-se', 'zh-cn') {
+        if (($code -split '-')[0] -eq $prefix -and $script:ZtOfficeLanguages -contains $code) { return $code }
+    }
+    $same = @($script:ZtOfficeLanguages | Where-Object { ($_ -split '-')[0] -eq $prefix })
+    if ($same.Count) { return $same[0] }
+    return 'en-us'
+}
+
+# Füllt eine Sprachauswahl. Vorausgewählt ist „wie Windows“.
+function Initialize-ZtOfficeBox {
+    param($Box, [string]$AutoText, [string]$Chosen)
+    Add-ZtComboItem -Box $Box -Text $AutoText -Tag ''
+    $languages = $script:ZtOfficeLanguages | ForEach-Object { [pscustomobject]@{ Code = $_; Name = [Globalization.CultureInfo]::GetCultureInfo($_).NativeName } } | Sort-Object Name
+    foreach ($language in $languages) { Add-ZtComboItem -Box $Box -Text $language.Name -Tag $language.Code }
+    Select-ZtOfficeBox $Box $Chosen
+}
+
+function Select-ZtOfficeBox {
+    param($Box, [string]$Code)
+    $Box.SelectedIndex = 0
+    foreach ($item in $Box.Items) { if ($item.Tag -eq $Code) { $Box.SelectedItem = $item } }
+}
+
 $script:ZtOfficeConfig = 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
 
 # Fertig ist Office erst, wenn Word da ist und ClickToRun nichts mehr ausführt. Die Programme liegen schon vorher auf der Platte.
@@ -262,9 +297,9 @@ function Test-ZtOfficeInstalled {
     return -not ($running.Exists -and $running.Value)
 }
 
-# In der Sprache von Windows. Kennt Microsoft sie nicht, auf Englisch.
+# Lässt sich der Installer in der Sprache nicht laden, kommt der englische.
 function Save-ZtOfficeSetup {
-    param([string]$Language = [Globalization.CultureInfo]::CurrentUICulture.Name)
+    param([string]$Language = (Resolve-ZtOfficeLanguage $script:ZtOfficeLanguage))
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $file = Join-Path $script:ZtDataDir 'OfficeSetup.exe'

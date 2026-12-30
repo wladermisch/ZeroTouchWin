@@ -75,7 +75,7 @@ function Invoke-ZtUserSetup {
     Write-Zt (Get-ZtText 'first.welcome')
     $answer = Show-ZtWelcome -ActionIds @($Plan.actions) -Profiles @($Plan.profiles | Where-Object { $_ })
     New-ZtUserAccount -Name $answer.User
-    $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; actions = @($answer.Actions) } | ConvertTo-Json
+    $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; officeLanguage = [string]$Plan.officeLanguage; actions = @($answer.Actions) } | ConvertTo-Json
     [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), $json, (New-Object Text.UTF8Encoding $false))
     Register-ZtResume -User "$env:COMPUTERNAME\$($answer.User)"
     Set-ZtAutoLogon -User $answer.User
@@ -91,13 +91,14 @@ function Select-ZtPlanProfile {
     if (-not (Test-ZtResumeTask)) { Register-ZtResume }
     Write-Zt (Get-ZtText 'first.profile')
     $answer = Show-ZtWelcome -ActionIds @() -Profiles @($Plan.profiles) -ProfileOnly
-    $new = [pscustomobject]@{ version = 1; askUser = $false; user = $Plan.user; setupAccount = $Plan.setupAccount; actions = @($answer.Actions) }
+    $new = [pscustomobject]@{ version = 1; askUser = $false; user = $Plan.user; setupAccount = $Plan.setupAccount; officeLanguage = [string]$Plan.officeLanguage; actions = @($answer.Actions) }
     [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), ($new | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     return $new
 }
 
 function Invoke-ZtFirstLogon {
     $plan = Read-ZtJson (Join-Path $script:ZtRoot 'unattend.json')
+    $script:ZtOfficeLanguage = [string]$plan.officeLanguage
     if ($plan.askUser) { Invoke-ZtUserSetup $plan; return }
     if (@($plan.profiles | Where-Object { $_ }).Count) { $plan = Select-ZtPlanProfile $plan }
     Remove-ZtSetupAccount -Name $plan.setupAccount
@@ -125,6 +126,8 @@ function Invoke-ZtResume {
     # Ohne vorgemerkte Schritte hat die eigentliche Einrichtung noch gar nicht begonnen.
     if (-not (Test-Path -LiteralPath (Get-ZtPendingPath))) { Invoke-ZtFirstLogon; return }
     $pending = Read-ZtJson (Get-ZtPendingPath)
+    $planFile = Join-Path $script:ZtRoot 'unattend.json'
+    if (Test-Path -LiteralPath $planFile) { $script:ZtOfficeLanguage = [string](Read-ZtJson $planFile).officeLanguage }
     $attempt = [int]$pending.attempt + 1
     $ids = @($pending.actions)
     # Zähler vorher speichern, sonst liefe ein Absturz endlos weiter.

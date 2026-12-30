@@ -3,7 +3,7 @@
 ## 0.9.0
 
 - Custom PowerShell commands that run once everything else is done, on this PC or on newly installed PCs
-- Microsoft Office (Microsoft 365 Apps) in the list of programs, downloaded from Microsoft and installed without questions
+- Microsoft Office (Microsoft 365 Apps) in the list of programs, downloaded from Microsoft and installed without questions, in the language of Windows or one you choose
 
 ## 0.8.1
 
