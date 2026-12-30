@@ -268,14 +268,19 @@ function Save-ZtOfficeSetup {
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $file = Join-Path $script:ZtDataDir 'OfficeSetup.exe'
-    try { Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f $Language.ToLower()) -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop }
-    catch { Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f 'en-us') -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop }
-    $signature = Get-AuthenticodeSignature -LiteralPath $file
-    if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
-        Remove-Item -LiteralPath $file -Force
-        throw (Get-ZtText 'vendor.unsigned' 'Microsoft Office')
+    foreach ($code in @($Language.ToLower(), 'en-us') | Select-Object -Unique) {
+        # Bei unbekannter Sprache kommt ein Fehler oder eine Datei ohne Signatur.
+        try {
+            Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f $code) -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ([string]$signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match 'O=Microsoft Corporation') { return $file }
+            $problem = Get-ZtText 'vendor.unsigned' 'Microsoft Office'
+        }
+        catch { $problem = $_.Exception.Message }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+        Write-Zt "Office ($code): $problem" -Level warn
     }
-    return $file
+    throw $problem
 }
 
 function Invoke-ZtOfficeStep {

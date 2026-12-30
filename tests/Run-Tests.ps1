@@ -823,7 +823,14 @@ if ($onWindows) {
         Assert (@(Get-ChildItem $folder -Directory).Count -eq $count) "$count Treiber"
     }
     Test-That 'Echt: Office-Installer von Microsoft ist signiert, auch bei unbekannter Sprache' {
-        foreach ($language in 'de-DE', 'xx-XX') { $f = Save-ZtOfficeSetup -Language $language; Assert ((Get-Item $f).Length -gt 1MB) $language; Remove-Item $f }
+        foreach ($language in 'de-DE', 'en-US', 'xx-XX') {
+            $item = $null; while ($script:sync.Events.TryDequeue([ref]$item)) { }
+            $f = Save-ZtOfficeSetup -Language $language
+            $warnings = @(while ($script:sync.Events.TryDequeue([ref]$item)) { $item.Message })
+            Write-Host "        $language $([int]((Get-Item $f).Length / 1MB)) MB $($warnings -join '; ')"
+            Assert ((Get-Item $f).Length -gt 1MB -and ($language -eq 'xx-XX' -or -not $warnings)) "$language $($warnings -join '; ')"
+            Remove-Item $f
+        }
     }
     Test-That 'Echt: AMD und NVIDIA liefern signierte Programme' {
         foreach ($vendor in 'amd', 'nvidia') { $f = Save-ZtVendorSetup $vendor; Write-Host "        $(Split-Path $f -Leaf), $([int]((Get-Item $f).Length / 1MB)) MB"; Remove-Item $f }
