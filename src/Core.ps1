@@ -1,6 +1,6 @@
 ﻿# Protokoll, Ereignisse, Systemprüfungen und Registry-Zugriff.
 
-$script:ZtVersion = '0.9.0'
+$script:ZtVersion = '0.9.1'
 # Gilt für den ganzen Prozess, also auch für die Hintergrundläufe.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 

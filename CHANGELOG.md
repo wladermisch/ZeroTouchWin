@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
+- Fixed: an account named on the new PC was asked for a new password twice instead of once, at the end
 - Fixed: media created without any selected action got no plan and no answer file, after the USB drive had already been erased
 - Fixed: loading saved settings can set the Office language back to "same as Windows", also in the main window
 - Fixed: an existing Office is no longer overwritten while it updates, and a closed Office installer is reported after 5 minutes

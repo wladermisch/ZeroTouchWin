@@ -1453,6 +1453,7 @@ if ($onWindows) {
         Test-That 'Konto anlegen und Hilfskonto löschen (nur auf dem Testserver)' {
             New-ZtUserAccount -Name 'Zt Test'
             Assert (Test-ZtUserExists 'Zt Test')
+            Assert (([ADSI]"WinNT://$env:COMPUTERNAME/Zt Test,user").PasswordExpired.Value -eq 0) 'Windows verlangt schon vor dem Ende ein Passwort'
             Assert (@(Get-LocalGroupMember -SID 'S-1-5-32-544' | Where-Object { $_.Name -like '*\Zt Test' }).Count -eq 1) 'Administrator'
             Remove-LocalUser -Name 'Zt Test'
             New-ZtUserAccount -Name $script:ZtSetupAccount

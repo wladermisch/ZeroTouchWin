@@ -689,5 +689,6 @@
   "tip.officeLanguage": "In dieser Sprache wird Microsoft Office installiert, falls du es auswählst.",
   "office.failed": "Die Office-Installation wurde nicht abgeschlossen. Vielleicht wurde das Fenster geschlossen oder Microsoft hat einen Fehler gemeldet.",
   "commands.changed": "Die Datei mit den Befehlen wurde verändert und deshalb nicht ausgeführt.",
-  "first.commandsFailed": "Die eigenen Befehle sind fehlgeschlagen. Bericht: {0}"
+  "first.commandsFailed": "Die eigenen Befehle sind fehlgeschlagen. Bericht: {0}",
+  "first.earlyPassword": "Windows fragt womöglich schon beim Neustart nach einem Passwort."
 }

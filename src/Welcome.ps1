@@ -96,6 +96,10 @@ function New-ZtUserAccount {
     foreach ($sid in 'S-1-5-32-544', 'S-1-5-32-545') { # Administratoren und Benutzer, unabhängig von der Sprache
         Add-LocalGroupMember -SID $sid -Member $user -ErrorAction Stop
     }
+    # Windows legt solche Konten mit "Kennwort beim nächsten Anmelden ändern" an. Dann käme die Frage
+    # schon beim Neustart mitten in der Einrichtung und am Ende ein zweites Mal.
+    $null = & "$env:SystemRoot\System32\net.exe" user $Name /logonpasswordchg:no
+    if ($LASTEXITCODE -ne 0) { Write-Zt (Get-ZtText 'first.earlyPassword') -Level warn }
 }
 
 function Set-ZtAutoLogon {

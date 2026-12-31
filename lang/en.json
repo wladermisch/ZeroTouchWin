@@ -689,5 +689,6 @@
   "tip.officeLanguage": "Microsoft Office is installed in this language, if you select it.",
   "office.failed": "The Office installation did not finish. The window may have been closed, or Microsoft reported an error.",
   "commands.changed": "The command file was changed and therefore not run.",
-  "first.commandsFailed": "Your custom commands failed. Report: {0}"
+  "first.commandsFailed": "Your custom commands failed. Report: {0}",
+  "first.earlyPassword": "Windows may already ask for a password at the restart."
 }
