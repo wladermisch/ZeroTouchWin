@@ -7,15 +7,21 @@ function Read-ZtJson {
 
 # Die Konfiguration enthält nur Kennungen und Schritte, alle Texte stehen in lang/.
 function Get-ZtActions {
-    foreach ($action in (Read-ZtJson (Join-Path $script:ZtRoot 'config/actions.json')).actions) {
-        $title = if ($action.name) { $action.name } else { Get-ZtText "action.$($action.id).title" }
-        [pscustomobject]@{
-            id = $action.id; source = $action.source; steps = $action.steps; title = $title
-            category = Get-ZtText "category.$($action.category)"
-            description = Get-ZtText "action.$($action.id).text"
-            tip = Get-ZtActionTip $action
-        }
+    # Wird oft gebraucht, deshalb je Ordner und Sprache nur einmal gelesen und übersetzt.
+    $key = "$($script:ZtRoot)|$($script:ZtLanguage)"
+    if ($script:ZtActionKey -ne $key) {
+        $script:ZtActionCache = @(foreach ($action in (Read-ZtJson (Join-Path $script:ZtRoot 'config/actions.json')).actions) {
+                $title = if ($action.name) { $action.name } else { Get-ZtText "action.$($action.id).title" }
+                [pscustomobject]@{
+                    id = $action.id; steps = $action.steps; title = $title
+                    category = Get-ZtText "category.$($action.category)"
+                    description = Get-ZtText "action.$($action.id).text"
+                    tip = Get-ZtActionTip $action
+                }
+            })
+        $script:ZtActionKey = $key
     }
+    return $script:ZtActionCache
 }
 
 # Erklärung samt Hinweis, wie man die Änderung wieder loswird.
@@ -61,12 +67,14 @@ function Get-ZtLastBackup {
 
 function Invoke-ZtRun {
     param(
-        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds,
+        [Parameter(Mandatory)][AllowNull()][AllowEmptyCollection()][string[]]$ActionIds,
         [string]$Commands,
         [switch]$DryRun,
         [switch]$NoRestorePoint
     )
     $ProgressPreference = 'SilentlyContinue'
+    # Eine leere Auswahl kommt in PowerShell als $null an.
+    $ActionIds = @($ActionIds | Where-Object { $_ })
     $actions = @(Get-ZtActions | Where-Object { $ActionIds -contains $_.id })
     $unknown = @($ActionIds | Where-Object { $id = $_; -not ($actions | Where-Object { $_.id -eq $id }) })
     if ($unknown.Count -gt 0) { throw (Get-ZtText 'run.unknown' ($unknown -join ', ')) }

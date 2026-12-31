@@ -1,6 +1,8 @@
 ﻿# Protokoll, Ereignisse, Systemprüfungen und Registry-Zugriff.
 
 $script:ZtVersion = '0.9.0'
+# Gilt für den ganzen Prozess, also auch für die Hintergrundläufe.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 function Initialize-Zt {
     param(
@@ -77,6 +79,18 @@ function New-ZtRestorePoint {
     finally {
         Restore-ZtRegValue -Path $path -Name $name -Before $before
     }
+}
+
+function Test-ZtSigned {
+    param([string]$File, [string]$Publisher)
+    $signature = Get-AuthenticodeSignature -LiteralPath $File -ErrorAction Stop
+    return [string]$signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match $Publisher
+}
+
+# Freier Platz am Ziel. Bei Netzwerkpfaden lässt er sich so nicht abfragen, dann kommt nichts zurück.
+function Get-ZtFreeSpace {
+    param([string]$Path)
+    try { return (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Path))).AvailableFreeSpace } catch { return }
 }
 
 # --- Registry -------------------------------------------------------------

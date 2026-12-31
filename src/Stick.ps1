@@ -144,7 +144,7 @@ function New-ZtStick {
         if ([math]::Min([double]$stick.Size, [double]32000MB) -lt 1.03 * $size + $extra + 20MB) { throw (Get-ZtText 'stick.tooSmall' ([math]::Ceiling((1.03 * $size + $extra) / 1GB))) }
         $letters = @(Get-Partition -DiskNumber $stick.Number -ErrorAction SilentlyContinue | Where-Object { $_.DriveLetter } | ForEach-Object { "$($_.DriveLetter):" })
         foreach ($path in $Source, $script:ZtRoot, $script:ZtDataDir) {
-            if ($letters -contains (Split-Path $path -Qualifier)) { throw (Get-ZtText 'stick.sourceOnStick') }
+            if ($letters -contains [IO.Path]::GetPathRoot($path).TrimEnd('\')) { throw (Get-ZtText 'stick.sourceOnStick') }
         }
         if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'stick.cancelled') }
 

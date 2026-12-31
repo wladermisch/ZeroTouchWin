@@ -204,7 +204,6 @@ function Save-ZtVendorSetup {
     param([string]$Vendor)
     $ProgressPreference = 'SilentlyContinue'
     $info = $script:ZtVendors[$Vendor]
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $page = [string](Invoke-WebRequest -Uri $info.Page -UseBasicParsing -TimeoutSec 60 -ErrorAction Stop).Content
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
     $link = [regex]::Match($page, $info.Link.Replace('{0}', $arch)).Value
@@ -212,8 +211,7 @@ function Save-ZtVendorSetup {
     $file = Join-Path $script:ZtDataDir ([IO.Path]::GetFileName(([Uri]$link).LocalPath))
     # AMD gibt die Datei nur heraus, wenn man von der eigenen Downloadseite kommt.
     Invoke-WebRequest -Uri $link -OutFile $file -Headers @{ Referer = $info.Page } -UseBasicParsing -TimeoutSec 1800 -ErrorAction Stop
-    $signature = Get-AuthenticodeSignature -LiteralPath $file
-    if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch $info.Signer) {
+    if (-not (Test-ZtSigned $file $info.Signer)) {
         Remove-Item -LiteralPath $file -Force
         throw (Get-ZtText 'vendor.unsigned' $info.Name)
     }
@@ -262,53 +260,39 @@ function Resolve-ZtOfficeLanguage {
     foreach ($code in $Chosen, $System) {
         if ($code -and $script:ZtOfficeLanguages -contains $code) { return $code.ToLower() }
     }
-    $prefix = ($System -split '-')[0]
     # Bei mehreren Regionen die übliche zuerst.
-    foreach ($code in "$prefix-$prefix", 'en-us', 'pt-br', 'sv-se', 'zh-cn') {
-        if (($code -split '-')[0] -eq $prefix -and $script:ZtOfficeLanguages -contains $code) { return $code }
-    }
-    $same = @($script:ZtOfficeLanguages | Where-Object { ($_ -split '-')[0] -eq $prefix })
-    if ($same.Count) { return $same[0] }
+    $prefix = ($System -split '-')[0]
+    $candidates = @("$prefix-$prefix", 'en-us', 'pt-br', 'sv-se', 'zh-cn') + $script:ZtOfficeLanguages
+    $hit = $candidates | Where-Object { ($_ -split '-')[0] -eq $prefix -and $script:ZtOfficeLanguages -contains $_ } | Select-Object -First 1
+    if ($hit) { return $hit }
     return 'en-us'
-}
-
-# Füllt eine Sprachauswahl. Vorausgewählt ist „wie Windows“.
-function Initialize-ZtOfficeBox {
-    param($Box, [string]$AutoText, [string]$Chosen)
-    Add-ZtComboItem -Box $Box -Text $AutoText -Tag ''
-    $languages = $script:ZtOfficeLanguages | ForEach-Object { [pscustomobject]@{ Code = $_; Name = [Globalization.CultureInfo]::GetCultureInfo($_).NativeName } } | Sort-Object Name
-    foreach ($language in $languages) { Add-ZtComboItem -Box $Box -Text $language.Name -Tag $language.Code }
-    Select-ZtOfficeBox $Box $Chosen
-}
-
-function Select-ZtOfficeBox {
-    param($Box, [string]$Code)
-    $Box.SelectedIndex = 0
-    foreach ($item in $Box.Items) { if ($item.Tag -eq $Code) { $Box.SelectedItem = $item } }
 }
 
 $script:ZtOfficeConfig = 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
 
-# Fertig ist Office erst, wenn Word da ist und ClickToRun nichts mehr ausführt. Die Programme liegen schon vorher auf der Platte.
-function Test-ZtOfficeInstalled {
+$script:ZtOfficeIdleMinutes = 5
+
+function Test-ZtOfficePresent {
     $path = Get-ZtRegValue -Path $script:ZtOfficeConfig -Name 'InstallationPath'
-    if (-not $path.Exists -or -not (Test-Path -LiteralPath (Join-Path $path.Value 'root\Office16\WINWORD.EXE'))) { return $false }
+    return $path.Exists -and (Test-Path -LiteralPath (Join-Path $path.Value 'root\Office16\WINWORD.EXE'))
+}
+
+# ClickToRun installiert oder aktualisiert gerade.
+function Test-ZtOfficeBusy {
     $running = Get-ZtRegValue -Path 'HKLM\SOFTWARE\Microsoft\Office\ClickToRun' -Name 'ExecutingScenario'
-    return -not ($running.Exists -and $running.Value)
+    return [bool]($running.Exists -and $running.Value)
 }
 
 # Lässt sich der Installer in der Sprache nicht laden, kommt der englische.
 function Save-ZtOfficeSetup {
     param([string]$Language = (Resolve-ZtOfficeLanguage $script:ZtOfficeLanguage))
     $ProgressPreference = 'SilentlyContinue'
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $file = Join-Path $script:ZtDataDir 'OfficeSetup.exe'
     foreach ($code in @($Language.ToLower(), 'en-us') | Select-Object -Unique) {
         # Bei unbekannter Sprache kommt ein Fehler oder eine Datei ohne Signatur.
         try {
             Invoke-WebRequest -Uri ($script:ZtOfficeUrl -f $code) -OutFile $file -UseBasicParsing -TimeoutSec 600 -ErrorAction Stop
-            $signature = Get-AuthenticodeSignature -LiteralPath $file
-            if ([string]$signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match 'O=Microsoft Corporation') { return $file }
+            if (Test-ZtSigned $file 'O=Microsoft Corporation') { return $file }
             $problem = Get-ZtText 'vendor.unsigned' 'Microsoft Office'
         }
         catch { $problem = $_.Exception.Message }
@@ -320,19 +304,25 @@ function Save-ZtOfficeSetup {
 
 function Invoke-ZtOfficeStep {
     param([double]$TimeoutMinutes = 45)
-    # Auch ein vorinstalliertes Office bleibt, wie es ist.
-    if (Test-ZtOfficeInstalled) { return 'unchanged' }
-    $file = Save-ZtOfficeSetup
-    $process = Start-Process -FilePath $file -PassThru
-    $null = $process.Handle
+    # Läuft der Installer noch von einem früheren Versuch, wird nur gewartet.
+    if (-not (Get-Process OfficeSetup -ErrorAction SilentlyContinue)) {
+        # Ein vorhandenes Office bleibt, auch wenn es sich gerade aktualisiert.
+        if (Test-ZtOfficePresent) { return 'unchanged' }
+        if (-not (Test-ZtOfficeBusy)) { $null = Start-Process -FilePath (Save-ZtOfficeSetup) -PassThru }
+    }
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    # Nicht auf das Ende des Programms warten: Sein Fenster bleibt am Schluss offen.
-    while (-not (Test-ZtOfficeInstalled)) {
+    $idle = [Diagnostics.Stopwatch]::StartNew()
+    # Fertig erst, wenn Word da ist und nichts mehr läuft. Nicht auf das Ende des Installers warten:
+    # Sein Fenster bleibt am Schluss offen.
+    while (-not (Test-ZtOfficePresent) -or (Test-ZtOfficeBusy)) {
+        if ((Test-ZtOfficeBusy) -or (Get-Process OfficeSetup -ErrorAction SilentlyContinue)) { $idle.Restart() }
+        # Fenster geschlossen oder abgebrochen: nicht bis zum Zeitlimit warten.
+        elseif ($idle.Elapsed.TotalMinutes -ge $script:ZtOfficeIdleMinutes) { throw (Get-ZtText 'office.failed') }
         if ($watch.Elapsed.TotalMinutes -ge $TimeoutMinutes) { throw (Get-ZtText 'office.timeout' $TimeoutMinutes) }
         if ($script:ZtSync -and $script:ZtSync.Cancel) { throw (Get-ZtText 'office.cancelled') }
         Start-Sleep -Seconds $script:ZtOfficePoll
     }
-    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $script:ZtDataDir 'OfficeSetup.exe') -Force -ErrorAction SilentlyContinue
     return 'ok'
 }
 
@@ -374,8 +364,7 @@ function Invoke-ZtOneDriveStep {
     Get-Process OneDrive -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     foreach ($uninstaller in @(Get-ZtOneDriveUninstaller)) {
         # Das Programm liegt teils im Benutzerordner und läuft hier mit Adminrechten.
-        $signature = Get-AuthenticodeSignature -LiteralPath $uninstaller.File -ErrorAction Stop
-        if ([string]$signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        if (-not (Test-ZtSigned $uninstaller.File 'O=Microsoft Corporation')) {
             throw (Get-ZtText 'onedrive.unsigned' $uninstaller.File)
         }
         $process = Start-Process -FilePath $uninstaller.File -ArgumentList $uninstaller.Arguments -WindowStyle Hidden -PassThru

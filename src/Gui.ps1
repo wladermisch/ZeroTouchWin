@@ -106,6 +106,39 @@ function Initialize-ZtSearch {
     })
 }
 
+function Set-ZtChecks {
+    param([hashtable]$Checks, $Ids, [switch]$KeepPrograms)
+    foreach ($key in $Checks.Keys) {
+        if (-not $KeepPrograms -or $key -notlike 'prog-*') { $Checks[$key].IsChecked = (@($Ids) -contains $key) }
+    }
+}
+
+# Gibt es den Eintrag nicht, bleibt die Auswahl.
+function Select-ZtComboTag {
+    param($Box, [string]$Tag)
+    foreach ($item in $Box.Items) { if ($item.Tag -eq $Tag) { $Box.SelectedItem = $item } }
+}
+
+# Füllt eine Sprachauswahl für Office. Der erste Eintrag heißt "wie Windows".
+function Initialize-ZtOfficeBox {
+    param($Box, [string]$AutoText, [string]$Chosen)
+    Add-ZtComboItem -Box $Box -Text $AutoText -Tag ''
+    $languages = $script:ZtOfficeLanguages | ForEach-Object { [pscustomobject]@{ Code = $_; Name = [Globalization.CultureInfo]::GetCultureInfo($_).NativeName } } | Sort-Object Name
+    foreach ($language in $languages) { Add-ZtComboItem -Box $Box -Text $language.Name -Tag $language.Code }
+    $Box.SelectedIndex = 0
+    Select-ZtComboTag $Box $Chosen
+}
+
+# Öffnen- oder Speichern-Dialog für eine Dateiart. Bei Abbruch kommt nichts zurück.
+function Read-ZtFilePath {
+    param($Owner, [string]$Label, [string]$Extension, [string]$Title, [string]$FileName, [switch]$Save)
+    $dialog = New-Object "Microsoft.Win32.$(if ($Save) { 'Save' } else { 'Open' })FileDialog"
+    if ($Title) { $dialog.Title = $Title }
+    $dialog.Filter = "$Label (*.$Extension)|*.$Extension"
+    $dialog.FileName = $FileName
+    if ($dialog.ShowDialog($Owner)) { return $dialog.FileName }
+}
+
 function Update-ZtCount {
     $count = (Get-ZtSelection).Count
     $own = @(Get-ZtCommandLines $script:ZtCommands).Count
@@ -129,9 +162,7 @@ function Select-ZtPreset {
     param([string]$Id)
     $preset = Get-ZtPresets | Where-Object { $_.id -eq $Id }
     # Ausgewählte Programme bleiben beim Wechsel des Profils erhalten.
-    foreach ($key in $script:ZtUi.Checks.Keys) {
-        if ($key -notlike 'prog-*') { $script:ZtUi.Checks[$key].IsChecked = ($preset.actions -contains $key) }
-    }
+    Set-ZtChecks $script:ZtUi.Checks $preset.actions -KeepPrograms
     $script:ZtUi.PresetHint.Text = "$($preset.title): $($preset.description)"
     Update-ZtCount
 }
@@ -244,7 +275,11 @@ function Initialize-ZtWindow {
     $ui.LoadButton.Add_Click({
         $settings = Open-ZtSettingsDialog $script:ZtUi.Window
         if (-not $settings) { return }
-        foreach ($key in $script:ZtUi.Checks.Keys) { $script:ZtUi.Checks[$key].IsChecked = ($settings.Actions -contains $key) }
+        Set-ZtChecks $script:ZtUi.Checks $settings.Actions
+        if ($null -ne $settings.OfficeLanguage) {
+            $script:ZtUi.OfficeBox.SelectedIndex = 0
+            Select-ZtComboTag $script:ZtUi.OfficeBox $settings.OfficeLanguage
+        }
         $script:ZtUi.PresetHint.Text = (Get-ZtText 'preset.file')
         Update-ZtCount
     })
@@ -349,7 +384,7 @@ function Switch-ZtLanguage {
 function Restore-ZtSelection {
     param($State)
     $ui = $script:ZtUi
-    foreach ($key in $ui.Checks.Keys) { $ui.Checks[$key].IsChecked = ($State.Ids -contains $key) }
+    Set-ZtChecks $ui.Checks $State.Ids
     $ui.RestoreCheck.IsChecked = $State.Restore
     $ui.DryRunCheck.IsChecked = $State.DryRun
     $ui.PresetHint.Text = Get-ZtText 'preset.custom'

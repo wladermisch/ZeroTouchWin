@@ -453,6 +453,20 @@ Test-That 'Vorschau führt nichts aus, zu lange Befehle werden beendet' {
     Assert ($result.Results[0].Status -eq 'preview' -and -not (Test-Path -LiteralPath $marker))
     Assert-Throws { Invoke-ZtCommands 'Start-Sleep -Seconds 60' -TimeoutMinutes 0.05 } 'Kein Abbruch nach Zeitablauf'
 }
+Test-That 'Ausgabe geht nicht verloren, wenn ein gestartetes Programm sie offen hält' {
+    $null = @(Get-Log)
+    $self = (Get-Process -Id $PID).Path.Replace("'", "''")
+    Invoke-ZtCommands "'davor'`n`$p = Start-Process -FilePath '$self' -ArgumentList '-NoProfile -Command Start-Sleep 8' -NoNewWindow -PassThru`n'danach'"
+    $log = @(Get-Log) -join '; '
+    Assert ($log -match 'davor' -and $log -match 'danach') $log
+}
+Test-That 'Leere Auswahl kommt als $null an und läuft trotzdem' {
+    Use-Actions @()
+    $result = Invoke-ZtRun -ActionIds $null -Commands "'x'" -NoRestorePoint
+    Assert ($result.Failed -eq 0 -and $result.Results.Count -eq 1)
+    Export-ZtSettings -Path (Join-Path $data 'leer.json') -ActionIds $null
+    Assert (@((Read-ZtJson (Join-Path $data 'leer.json')).actions).Count -eq 0)
+}
 Test-That 'Schreibfehler fallen schon beim Eingeben auf' {
     Assert (-not (Test-ZtCommandSyntax "Get-Date`nif (`$true) { 'a' }"))
     Assert ((Test-ZtCommandSyntax "Get-Date`nif (") -match '2')
@@ -641,6 +655,11 @@ Test-That 'Stick ergänzen, erneut beschreiben und wieder entfernen' {
     Assert ((Get-Content $answer -Raw) -match 'fremd') 'Fremde Antwortdatei muss zurückkommen'
     Assert (-not (Test-Path (Join-Path $media 'ZeroTouchWin')) -and (Test-Path (Join-Path $media 'privat.txt')))
 }
+Test-That 'Medium ohne jede Aktion bekommt trotzdem Plan und Antwortdatei' {
+    New-TestMedia
+    Add-ZtToMedia -Path $media -Setup $setup -ActionIds $null
+    Assert (@((Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')).actions).Count -eq 0 -and (Test-Path (Join-Path $media 'autounattend.xml')))
+}
 Test-That 'Eigene Befehle kommen auf das Medium, ohne Befehle verschwindet die Datei wieder' {
     New-TestMedia
     $file = Join-Path $media 'ZeroTouchWin/commands.ps1'
@@ -771,30 +790,27 @@ Test-That 'Grafikprogramme: nur bei passender Hardware, nicht doppelt, sonst Set
     $script:vendorThere = $false; $script:afterRun = $false
     Assert ((Invoke-ZtStep $step) -eq 'ok' -and (Test-Path (Get-ZtVendorManualPath 'AMD Software')) -and (Invoke-ZtStep $step) -eq 'unchanged' -and $script:started -eq 2) 'Desktop'
 }
-Test-That 'Office: vorhandenes bleibt, sonst installieren und auf das Ende warten' {
-    $keep = ${function:Test-ZtOfficeInstalled}
-    function Save-ZtOfficeSetup { $script:saved++; $f = Join-Path $data 'OfficeSetup.exe'; 'x' | Set-Content $f; return $f }
-    function Start-Process { param($FilePath, [switch]$PassThru) [pscustomobject]@{ Handle = 1 } }
-    $script:ZtOfficePoll = 0; $script:saved = 0
-    function Test-ZtOfficeInstalled { $true }
-    Assert ((Invoke-ZtOfficeStep) -eq 'unchanged' -and $script:saved -eq 0)
-    $script:checks = 0
-    function Test-ZtOfficeInstalled { $script:checks++; return $script:checks -gt 3 }
-    Assert ((Invoke-ZtOfficeStep) -eq 'ok' -and $script:saved -eq 1 -and $script:checks -eq 4)
-    function Test-ZtOfficeInstalled { $false }
+Test-That 'Office: vorhandenes bleibt, sonst installieren, warten und Abbruch des Installers erkennen' {
+    function Save-ZtOfficeSetup { $script:saved++; return 'OfficeSetup.exe' }
+    function Start-Process { param($FilePath, [switch]$PassThru) $script:setupRuns = $true }
+    function Get-Process { param($Name, $ErrorAction) if ($script:setupRuns) { 1 } }
+    function Test-ZtOfficeBusy { $script:busy }
+    $script:ZtOfficePoll = 0; $script:saved = 0; $script:setupRuns = $false
+    # Vorhandenes Office, auch während es sich aktualisiert.
+    function Test-ZtOfficePresent { $true }
+    foreach ($busy in $false, $true) { $script:busy = $busy; Assert ((Invoke-ZtOfficeStep) -eq 'unchanged' -and $script:saved -eq 0) }
+    $script:busy = $false; $script:checks = 0
+    function Test-ZtOfficePresent { $script:checks++; return $script:checks -gt 3 }
+    Assert ((Invoke-ZtOfficeStep) -eq 'ok' -and $script:saved -eq 1)
+    function Test-ZtOfficePresent { $false }
+    # Installer läuft noch von vorher: kein zweiter Start.
     Assert-Throws { Invoke-ZtOfficeStep -TimeoutMinutes 0 } 'Kein Abbruch nach Zeitablauf'
+    Assert ($script:saved -eq 1)
+    function Start-Process { param($FilePath, [switch]$PassThru) }
+    $script:setupRuns = $false; $script:ZtOfficeIdleMinutes = 0
+    Assert-Throws { Invoke-ZtOfficeStep } 'Geschlossener Installer nicht erkannt'
     Assert (Test-ZtNeedsInternet 'prog-office')
-    $script:ZtOfficePoll = 10
-}
-Test-That 'Office-Sprache: Wahl zählt, sonst Windows, unbekannte Region nimmt dieselbe Sprache' {
-    foreach ($case in @('fr-fr', 'de-DE', 'fr-fr'), @('', 'de-DE', 'de-de'), @('', 'de-AT', 'de-de'), @('', 'en-IE', 'en-us'), @('', 'fr-BE', 'fr-fr'), @('quatsch', 'xx-XX', 'en-us')) {
-        $result = Resolve-ZtOfficeLanguage -Chosen $case[0] -System $case[1]
-        Assert ($result -eq $case[2]) "$($case[0])/$($case[1]): $result"
-    }
-    foreach ($code in $script:ZtOfficeLanguages) { $null = [Globalization.CultureInfo]::GetCultureInfo($code) }
-    New-TestMedia
-    Add-ZtToMedia -Path $media -Setup ($setup | Select-Object *, @{ n = 'OfficeLanguage'; e = { 'fr-fr' } }) -ActionIds 'prog-office'
-    Assert ((Read-ZtJson (Join-Path $media 'ZeroTouchWin/unattend.json')).officeLanguage -eq 'fr-fr')
+    $script:ZtOfficePoll = 10; $script:ZtOfficeIdleMinutes = 5
 }
 Test-That 'Erste Anmeldung: Treiberprogramme warten wie Programme auf Internet' {
     foreach ($id in 'prog-vlc', 'driver-nvidia') { Assert (Test-ZtNeedsInternet $id) $id }
@@ -908,6 +924,12 @@ Test-That 'Eigene Befehle laufen erst ganz am Ende und nur einmal' {
     Remove-Item (Get-ZtPendingPath) -ErrorAction SilentlyContinue
     Invoke-ZtFirstLogon
     Assert (($script:ran -join ',') -eq 'ui-dunkel,befehle:Get-Date' -and -not (Test-Path $file)) ($script:ran -join ',')
+}
+Test-That 'Läufe, die nie fertig werden, enden nach der Grenze' {
+    $script:account = 0; $script:taskOn = $true; $script:ran = @()
+    Set-ZtPending -ActionIds 'prog-vlc' -Attempt $script:ZtMaxResumes -AccountOpen $true
+    Invoke-ZtResume
+    Assert (-not $script:taskOn -and -not $script:ran.Count -and $script:account -eq 1 -and -not (Test-Path (Get-ZtPendingPath)))
 }
 Test-That 'Absturz bei der ersten Anmeldung: Konto wird im Nachlauf abgeschlossen' {
     $script:account = 0

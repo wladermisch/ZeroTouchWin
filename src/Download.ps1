@@ -12,7 +12,6 @@ function Import-ZtWebView {
     $null = New-Item -ItemType Directory -Force -Path $folder
     $package = Join-Path $folder 'webview2.zip'
     if (-not (Test-Path -LiteralPath $package) -or (Get-FileHash -LiteralPath $package).Hash -ne $script:ZtWebViewHash) {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         $ProgressPreference = 'SilentlyContinue'
         try { Invoke-WebRequest -Uri $script:ZtWebViewUrl -OutFile $package -UseBasicParsing -ErrorAction Stop }
         catch { throw (Get-ZtText 'download.noComponent' $_.Exception.Message) }
@@ -157,11 +156,7 @@ function Start-ZtIsoDownload {
 
 function Read-ZtSavePath {
     param([string]$Name)
-    $dialog = New-Object Microsoft.Win32.SaveFileDialog
-    $dialog.Title = (Get-ZtText 'download.saveTitle')
-    $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
-    $dialog.FileName = $Name
-    if ($dialog.ShowDialog($script:ZtDl.Window)) { return $dialog.FileName }
+    return Read-ZtFilePath -Save -Owner $script:ZtDl.Window -Label (Get-ZtText 'common.isoFile') -Extension iso -Title (Get-ZtText 'download.saveTitle') -FileName $Name
 }
 
 function Resolve-ZtIsoDownload {
@@ -171,8 +166,8 @@ function Resolve-ZtIsoDownload {
         $path = Read-ZtSavePath $pending.Name
         if (-not $path) { $pending.Args.Cancel = $true; return }
         $size = [double]$operation.TotalBytesToReceive
-        $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($path))).AvailableFreeSpace
-        if ($size -gt 0 -and $free -lt $size) {
+        $free = Get-ZtFreeSpace $path
+        if ($size -gt 0 -and $null -ne $free -and $free -lt $size) {
             $pending.Args.Cancel = $true
             Set-ZtDownloadError (Get-ZtText 'download.noSpace' ([IO.Path]::GetPathRoot($path)) ([math]::Ceiling($size / 1GB)))
             return

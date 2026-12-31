@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: media created without any selected action got no plan and no answer file, after the USB drive had already been erased
+- Fixed: loading saved settings can set the Office language back to "same as Windows", also in the main window
+- Fixed: an existing Office is no longer overwritten while it updates, and a closed Office installer is reported after 5 minutes
+- Fixed: custom commands show their output while running and no longer lose it, the command file cannot be swapped, and a failure on a new PC stays visible
+- Fixed: the retry on a new PC also stops at its limit when runs crash or restart
+- Fixed: ISO files and downloads on network paths
+- The wizard no longer stutters while an ISO is downloaded or checked
+
 ## 0.9.0
 
 - Custom PowerShell commands that run once everything else is done, on this PC or on newly installed PCs

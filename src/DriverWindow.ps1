@@ -46,19 +46,17 @@ function Initialize-ZtDriverWindow {
         }
     }
     $drv.Checks = Add-ZtActionList -Panel $drv.HardwareList -Actions $items
-    foreach ($key in $drv.Checks.Keys) { $drv.Checks[$key].IsChecked = (@($Drivers.Hardware) -contains $key) }
+    Set-ZtChecks $drv.Checks $Drivers.Hardware
     $drv.PcCheck.IsChecked = [bool]$Drivers.ThisPc
     $drv.IdBox.Text = @($Drivers.Ids) -join ', '
     Initialize-ZtSearch -Box $drv.SearchBox -Panel $drv.HardwareList
-    $drv.AllButton.Add_Click({ $default = (Get-ZtDefaultDrivers).Hardware; foreach ($key in $script:ZtDrv.Checks.Keys) { $script:ZtDrv.Checks[$key].IsChecked = $default -contains $key } })
+    $drv.AllButton.Add_Click({ Set-ZtChecks $script:ZtDrv.Checks (Get-ZtDefaultDrivers).Hardware })
     $drv.NoneButton.Add_Click({ foreach ($check in $script:ZtDrv.Checks.Values) { $check.IsChecked = $false } })
     # Windows PowerShell hat keinen brauchbaren Ordnerdialog, deshalb wählt man die INF-Datei im Ordner.
     $drv.FolderButton.Add_Click({
-        $dialog = New-Object Microsoft.Win32.OpenFileDialog
-        $dialog.Title = Get-ZtText 'drivers.folderTitle'
-        $dialog.Filter = "$(Get-ZtText 'drivers.infFile') (*.inf)|*.inf"
-        if (-not $dialog.ShowDialog($script:ZtDrv.Window)) { return }
-        try { Add-ZtDriverChoice (Split-Path $dialog.FileName -Parent) } catch { $script:ZtDrv.ErrorText.Text = $_.Exception.Message }
+        $file = Read-ZtFilePath -Owner $script:ZtDrv.Window -Label (Get-ZtText 'drivers.infFile') -Extension inf -Title (Get-ZtText 'drivers.folderTitle')
+        if (-not $file) { return }
+        try { Add-ZtDriverChoice (Split-Path $file -Parent) } catch { $script:ZtDrv.ErrorText.Text = $_.Exception.Message }
     })
     $drv.FolderClearButton.Add_Click({ $script:ZtDriverChoice = @(); Update-ZtDriverFolders })
     $drv.OkButton.Add_Click({

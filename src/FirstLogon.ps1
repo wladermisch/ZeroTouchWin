@@ -67,6 +67,14 @@ function Invoke-ZtPrograms {
     return @($result.Results | Where-Object { $_.Status -eq 'failed' } | ForEach-Object { $_.Id })
 }
 
+# Ersetzt den Plan vom Medium, sobald am PC gewählt wurde.
+function Save-ZtPlan {
+    param($Plan, [string]$User, [string]$SetupAccount, [string[]]$Actions)
+    $new = [pscustomobject]@{ version = 1; askUser = $false; user = $User; setupAccount = $SetupAccount; officeLanguage = [string]$Plan.officeLanguage; actions = @($Actions | Where-Object { $_ }) }
+    [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), ($new | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    return $new
+}
+
 # Fragt Name und Wünsche ab, legt das Konto an und startet neu. Alles Weitere läuft danach
 # im neuen Konto, damit Einstellungen und Programme auch wirklich dort landen.
 function Invoke-ZtUserSetup {
@@ -75,8 +83,7 @@ function Invoke-ZtUserSetup {
     Write-Zt (Get-ZtText 'first.welcome')
     $answer = Show-ZtWelcome -ActionIds @($Plan.actions) -Profiles @($Plan.profiles | Where-Object { $_ })
     New-ZtUserAccount -Name $answer.User
-    $json = [pscustomobject]@{ version = 1; askUser = $false; user = $answer.User; setupAccount = $env:USERNAME; officeLanguage = [string]$Plan.officeLanguage; actions = @($answer.Actions) } | ConvertTo-Json
-    [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), $json, (New-Object Text.UTF8Encoding $false))
+    $null = Save-ZtPlan -Plan $Plan -User $answer.User -SetupAccount $env:USERNAME -Actions $answer.Actions
     Register-ZtResume -User "$env:COMPUTERNAME\$($answer.User)"
     Set-ZtAutoLogon -User $answer.User
     Disable-ZtSetupAccount -Name $env:USERNAME
@@ -91,9 +98,7 @@ function Select-ZtPlanProfile {
     if (-not (Test-ZtResumeTask)) { Register-ZtResume }
     Write-Zt (Get-ZtText 'first.profile')
     $answer = Show-ZtWelcome -ActionIds @() -Profiles @($Plan.profiles) -ProfileOnly
-    $new = [pscustomobject]@{ version = 1; askUser = $false; user = $Plan.user; setupAccount = $Plan.setupAccount; officeLanguage = [string]$Plan.officeLanguage; actions = @($answer.Actions) }
-    [IO.File]::WriteAllText((Join-Path $script:ZtRoot 'unattend.json'), ($new | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
-    return $new
+    return Save-ZtPlan -Plan $Plan -User $Plan.user -SetupAccount $Plan.setupAccount -Actions $answer.Actions
 }
 
 function Invoke-ZtFirstLogon {
@@ -133,6 +138,13 @@ function Invoke-ZtResume {
     # Zähler vorher speichern, sonst liefe ein Absturz endlos weiter.
     Set-ZtPending -ActionIds $ids -Attempt $attempt -AccountOpen ([bool]$pending.accountOpen)
 
+    # Frühere Läufe kamen nicht bis zum Ende (Neustart, Absturz): nicht endlos wiederholen.
+    if ($attempt -gt $script:ZtMaxResumes) {
+        if ($pending.accountOpen) { Complete-ZtAccount }
+        Stop-ZtResume $ids
+        return
+    }
+
     $settings = @($ids | Where-Object { -not (Test-ZtNeedsInternet $_) })
     if ($settings.Count) { $null = Invoke-ZtRun -ActionIds $settings -NoRestorePoint }
     $missing = @(Invoke-ZtPrograms -ActionIds @($ids | Where-Object { (Test-ZtNeedsInternet $_) }) -WaitMinutes 10)
@@ -146,11 +158,7 @@ function Invoke-ZtResume {
         Invoke-ZtOwnCommands
         Write-Zt (Get-ZtText 'first.allDone') -Level ok
     }
-    elseif ($attempt -ge $script:ZtMaxResumes) {
-        Unregister-ZtResume
-        Invoke-ZtOwnCommands
-        Write-Zt (Get-ZtText 'first.gaveUp' ($missing -join ', ') $script:ZtRoot) -Level error
-    }
+    elseif ($attempt -ge $script:ZtMaxResumes) { Stop-ZtResume $missing }
     else {
         Set-ZtPending -ActionIds $missing -Attempt $attempt
         Write-Zt (Get-ZtText 'first.open' ($missing -join ', ')) -Level warn
@@ -164,7 +172,19 @@ function Invoke-ZtOwnCommands {
     if (-not (Test-Path -LiteralPath $file)) { return }
     $text = [IO.File]::ReadAllText($file)
     Remove-Item -LiteralPath $file -Force
-    $null = Invoke-ZtRun -ActionIds @() -Commands $text -NoRestorePoint
+    $result = Invoke-ZtRun -ActionIds @() -Commands $text -NoRestorePoint
+    # Sonst ginge der Fehler unter "Alles erledigt" unter, und das Fenster schließt gleich.
+    if ($result.Failed) {
+        Write-Zt (Get-ZtText 'first.commandsFailed' $result.Report) -Level error
+        Start-Sleep -Seconds 60
+    }
+}
+
+function Stop-ZtResume {
+    param([string[]]$Missing)
+    Unregister-ZtResume
+    Invoke-ZtOwnCommands
+    Write-Zt (Get-ZtText 'first.gaveUp' ($Missing -join ', ') $script:ZtRoot) -Level error
 }
 
 # Das Konto entsteht ohne Passwort. Bei der nächsten Anmeldung verlangt Windows ein neues,

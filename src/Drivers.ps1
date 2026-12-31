@@ -23,7 +23,6 @@ function Get-ZtBaseId { param([string]$Id) return ($Id -replace '(?i)&SUBSYS_.*$
 
 function Invoke-ZtCatalog {
     param([string]$Page, [hashtable]$Post)
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $request = @{ Uri = "$($script:ZtCatalog)/$Page"; UseBasicParsing = $true; TimeoutSec = 60; ErrorAction = 'Stop' }
     if ($Post) { $request.Method = 'Post'; $request.Body = $Post }
     return [string](Invoke-WebRequest @request).Content

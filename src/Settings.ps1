@@ -3,8 +3,8 @@
 $script:ZtSettingsFormat = 'ZeroTouchWin-Einstellungen'
 
 function Export-ZtSettings {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds, $Setup, [hashtable]$Drivers)
-    $data = [ordered]@{ format = $script:ZtSettingsFormat; version = 1; actions = @($ActionIds | Sort-Object) }
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][AllowNull()][AllowEmptyCollection()][string[]]$ActionIds, $Setup, [hashtable]$Drivers)
+    $data = [ordered]@{ format = $script:ZtSettingsFormat; version = 1; actions = @($ActionIds | Where-Object { $_ } | Sort-Object) }
     if ($Setup) { $data.setup = [ordered]@{ askUser = [bool]$Setup.AskUser; edition = $Setup.Edition; region = $Setup.Region; officeLanguage = $Setup.OfficeLanguage } }
     # Eigene Ordner und die Treiber dieses PCs passen nur hier und bleiben draußen.
     if ($Drivers) { $data.drivers = [ordered]@{ hardware = @($Drivers.Hardware); ids = @($Drivers.Ids) } }
@@ -23,13 +23,15 @@ function Import-ZtSettings {
     $result = [pscustomobject]@{
         Actions = @($known | Where-Object { $wanted -contains $_ })
         Unknown = @($wanted | Where-Object { $known -notcontains $_ })
-        AskUser = $null; Edition = ''; Region = ''; OfficeLanguage = ''; Drivers = $null
+        AskUser = $null; Edition = ''; Region = ''; OfficeLanguage = $null; Drivers = $null
     }
     if ($data.setup) {
         if ($data.setup.askUser -is [bool]) { $result.AskUser = $data.setup.askUser }
         if ($script:ZtEditions.Contains([string]$data.setup.edition)) { $result.Edition = [string]$data.setup.edition }
         if ($script:ZtRegions.Contains([string]$data.setup.region)) { $result.Region = [string]$data.setup.region }
-        if ($script:ZtOfficeLanguages -contains [string]$data.setup.officeLanguage) { $result.OfficeLanguage = [string]$data.setup.officeLanguage }
+        # Leer heißt "wie Windows" und gilt auch. Fehlt die Angabe, bleibt die Auswahl, wie sie ist.
+        $office = $data.setup.officeLanguage
+        if ($null -ne $office -and ($office -eq '' -or $script:ZtOfficeLanguages -contains $office)) { $result.OfficeLanguage = [string]$office }
     }
     if ($data.drivers) { $result.Drivers = ConvertTo-ZtDriverChoice ([pscustomobject]@{ hardware = $data.drivers.hardware; ids = $data.drivers.ids }) }
     return $result
@@ -37,23 +39,18 @@ function Import-ZtSettings {
 
 function Save-ZtSettingsDialog {
     param($Owner, [string[]]$ActionIds = @(), $Setup, [hashtable]$Drivers)
-    $dialog = New-Object Microsoft.Win32.SaveFileDialog
-    $dialog.Title = (Get-ZtText 'settings.save')
-    $dialog.Filter = "$(Get-ZtText 'settings.file') (*.json)|*.json"
-    $dialog.FileName = 'ZeroTouchWin-Settings.json'
-    if (-not $dialog.ShowDialog($Owner)) { return }
-    try { Export-ZtSettings -Path $dialog.FileName -ActionIds $ActionIds -Setup $Setup -Drivers $Drivers }
+    $file = Read-ZtFilePath -Save -Owner $Owner -Label (Get-ZtText 'settings.file') -Extension json -Title (Get-ZtText 'settings.save') -FileName 'ZeroTouchWin-Settings.json'
+    if (-not $file) { return }
+    try { Export-ZtSettings -Path $file -ActionIds $ActionIds -Setup $Setup -Drivers $Drivers }
     catch { $null = Show-ZtMessage -Owner $Owner -Text $_.Exception.Message }
 }
 
 function Open-ZtSettingsDialog {
     param($Owner)
-    $dialog = New-Object Microsoft.Win32.OpenFileDialog
-    $dialog.Title = (Get-ZtText 'settings.load')
-    $dialog.Filter = "$(Get-ZtText 'settings.file') (*.json)|*.json"
-    if (-not $dialog.ShowDialog($Owner)) { return }
+    $file = Read-ZtFilePath -Owner $Owner -Label (Get-ZtText 'settings.file') -Extension json -Title (Get-ZtText 'settings.load')
+    if (-not $file) { return }
     try {
-        $settings = Import-ZtSettings $dialog.FileName
+        $settings = Import-ZtSettings $file
         if ($settings.Unknown.Count) {
             $null = Show-ZtMessage -Owner $Owner -Text (Get-ZtText 'settings.unknown' $settings.Unknown.Count)
         }

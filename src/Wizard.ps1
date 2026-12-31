@@ -44,10 +44,8 @@ function Initialize-ZtWizard {
     $wiz.RefreshButton.Add_Click({ Update-ZtDrives })
     $wiz.StickRefreshButton.Add_Click({ Update-ZtStickList })
     $wiz.IsoButton.Add_Click({
-        $dialog = New-Object Microsoft.Win32.OpenFileDialog
-        $dialog.Title = (Get-ZtText 'wizard.isoTitle')
-        $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
-        if ($dialog.ShowDialog($script:ZtWiz.Window)) { Set-ZtWizardIso $dialog.FileName }
+        $file = Read-ZtFilePath -Owner $script:ZtWiz.Window -Label (Get-ZtText 'common.isoFile') -Extension iso -Title (Get-ZtText 'wizard.isoTitle')
+        if ($file) { Set-ZtWizardIso $file }
     })
     $wiz.DownloadButton.Add_Click({
         try {
@@ -191,7 +189,7 @@ function Update-ZtWizardDownload {
         Set-ZtTextColor $wiz.CheckText $(if ($script:ZtDlState.Error) { 'Error' } else { 'Muted' })
         Stop-ZtDownload
     }
-    Update-ZtWizardStatus
+    Update-ZtWizardStatus -Progress:(Test-ZtDownloadActive)
 }
 
 function Set-ZtWizardIso {
@@ -207,7 +205,7 @@ function Update-ZtWizardCheck {
     $wiz = $script:ZtWiz
     $check = $script:ZtWizCheck
     if ($check.Status -ne 'running' -or -not $check.Job) { return }
-    if (-not $check.Job.Done) { Update-ZtWizardStatus; return }
+    if (-not $check.Job.Done) { Update-ZtWizardStatus -Progress; return }
     $known = if ($check.Job.Hash) { Find-ZtKnownIso $check.Job.Hash }
     if ($known) {
         $check.Status = 'ok'
@@ -230,6 +228,8 @@ function Update-ZtWizardCheck {
 
 # Schritt 1 zeigt den Stand unter der ISO, alle anderen Schritte zeigen ihn über den Knöpfen.
 function Update-ZtWizardStatus {
+    # -Progress: Nur der Fortschritt hat sich geändert, die Zusammenfassung nicht.
+    param([switch]$Progress)
     $wiz = $script:ZtWiz
     $check = $script:ZtWizCheck
     $usb = [bool]$wiz.UsbRadio.IsChecked
@@ -254,7 +254,7 @@ function Update-ZtWizardStatus {
     $wiz.StatusPanel.Visibility = if ($script:ZtWizPage -gt 1 -and -not $usb -and $check.Status -ne 'none') { 'Visible' } else { 'Collapsed' }
     # Nur das Erstellen selbst wartet auf die ISO.
     $wiz.NextButton.IsEnabled = $usb -or -not $busy -or $script:ZtWizPage -lt 6
-    if ($script:ZtWizPage -eq 6) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
+    if ($script:ZtWizPage -eq 6 -and -not $Progress) { $wiz.SummaryText.Text = Get-ZtWizardSummary }
 }
 
 # --- Mehrere Profile zur Wahl am neuen PC -------------------------------------
@@ -337,7 +337,7 @@ function Remove-ZtWizardProfile {
 function Open-ZtWizardProfile {
     param([string]$Name)
     $entry = $script:ZtWizProfiles | Where-Object { $_.Name -eq $Name } | Select-Object -First 1
-    foreach ($key in $script:ZtWiz.Checks.Keys) { $script:ZtWiz.Checks[$key].IsChecked = ($entry.Actions -contains $key) }
+    Set-ZtChecks $script:ZtWiz.Checks $entry.Actions
     Update-ZtWizardProfile $Name
     $script:ZtWiz.ProfileBox.Text = $Name
     Set-ZtWizardPage 2
@@ -357,26 +357,23 @@ function Confirm-ZtUnknownIso {
 function Set-ZtWizardSettings {
     param($Settings)
     $wiz = $script:ZtWiz
-    foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = ($Settings.Actions -contains $key) }
+    Set-ZtChecks $wiz.Checks $Settings.Actions
     if ($null -ne $Settings.AskUser) { $wiz.AskRadio.IsChecked = $Settings.AskUser; $wiz.FixedRadio.IsChecked = -not $Settings.AskUser }
-    foreach ($pair in @($wiz.EditionBox, $Settings.Edition), @($wiz.RegionBox, $Settings.Region)) {
-        foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
-    }
+    Select-ZtComboTag $wiz.EditionBox $Settings.Edition
+    Select-ZtComboTag $wiz.RegionBox $Settings.Region
     if ($Settings.Drivers) {
         # Eigene Ordner und die Treiber dieses PCs stehen nicht in der Datei und bleiben, wie sie sind.
         $script:ZtWizDrivers = @{ Hardware = $Settings.Drivers.Hardware; Ids = $Settings.Drivers.Ids; Folders = $script:ZtWizDrivers.Folders; ThisPc = $script:ZtWizDrivers.ThisPc }
         $wiz.DriverText.Text = Get-ZtDriverSummary $script:ZtWizDrivers
     }
-    if ($Settings.OfficeLanguage) { Select-ZtOfficeBox $wiz.OfficeBox $Settings.OfficeLanguage }
+    if ($null -ne $Settings.OfficeLanguage) { $wiz.OfficeBox.SelectedIndex = 0; Select-ZtComboTag $wiz.OfficeBox $Settings.OfficeLanguage }
     Update-ZtWizardProfile (Get-ZtText 'preset.file')
 }
 
 function Select-ZtWizardPreset {
     param([string]$Id)
     $preset = Get-ZtPresets | Where-Object { $_.id -eq $Id }
-    foreach ($key in $script:ZtWiz.Checks.Keys) {
-        if ($key -notlike 'prog-*') { $script:ZtWiz.Checks[$key].IsChecked = ($preset.actions -contains $key) }
-    }
+    Set-ZtChecks $script:ZtWiz.Checks $preset.actions -KeepPrograms
     Update-ZtWizardProfile
 }
 
@@ -527,14 +524,11 @@ function Step-ZtWizard {
         $media.StickKey = $wiz.StickBox.SelectedItem.Tag
     }
     else {
-        $dialog = New-Object Microsoft.Win32.SaveFileDialog
-        $dialog.Title = (Get-ZtText 'wizard.isoSave')
-        $dialog.Filter = "$(Get-ZtText 'common.isoFile') (*.iso)|*.iso"
-        $dialog.FileName = 'ZeroTouchWin.iso'
-        if (-not $dialog.ShowDialog($wiz.Window)) { return }
+        $output = Read-ZtFilePath -Save -Owner $wiz.Window -Label (Get-ZtText 'common.isoFile') -Extension iso -Title (Get-ZtText 'wizard.isoSave') -FileName 'ZeroTouchWin.iso'
+        if (-not $output) { return }
         $mode = 'iso'
         $media.Path = $wiz.IsoBox.Text
-        $media.OutputIso = $dialog.FileName
+        $media.OutputIso = $output
     }
     Export-ZtWizardChoices
     $script:ZtWizResult = @{ Mode = $mode; Ids = (Get-ZtWizardSelection); Media = $media }
@@ -569,13 +563,12 @@ function Import-ZtWizardChoices {
     $wiz.AskRadio.IsChecked = [bool]$saved.askUser
     $wiz.UserBox.Text = [string]$saved.user
     $wiz.ComputerBox.Text = [string]$saved.computer
-    foreach ($pair in @($wiz.EditionBox, $saved.edition), @($wiz.RegionBox, $saved.region)) {
-        foreach ($item in $pair[0].Items) { if ($item.Tag -eq $pair[1]) { $pair[0].SelectedItem = $item } }
-    }
-    foreach ($key in $wiz.Checks.Keys) { $wiz.Checks[$key].IsChecked = (@($saved.actions) -contains $key) }
+    Select-ZtComboTag $wiz.EditionBox $saved.edition
+    Select-ZtComboTag $wiz.RegionBox $saved.region
+    Set-ZtChecks $wiz.Checks $saved.actions
     $wiz.ProfileCheck.IsChecked = $saved.askProfile -eq $true
     $script:ZtWizCommands = [string]$saved.commands
-    Select-ZtOfficeBox $wiz.OfficeBox ([string]$saved.officeLanguage)
+    Select-ZtComboTag $wiz.OfficeBox ([string]$saved.officeLanguage)
     $script:ZtWizDrivers = ConvertTo-ZtDriverChoice $saved.drivers
     # Bis 0.6.0 waren NVIDIA App und AMD Software nicht in jedem Profil. Einmal nachtragen, danach zählt die eigene Wahl.
     if ([int]$saved.version -lt 2) { foreach ($key in 'driver-nvidia', 'driver-amd') { $wiz.Checks[$key].IsChecked = $true } }

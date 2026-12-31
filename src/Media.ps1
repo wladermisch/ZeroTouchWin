@@ -301,7 +301,8 @@ function Set-ZtMediaDrivers {
 }
 
 function Add-ZtToMedia {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$ActionIds, [string]$DriverFolder)
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Setup, [Parameter(Mandatory)][AllowNull()][AllowEmptyCollection()][string[]]$ActionIds, [string]$DriverFolder)
+    $ActionIds = @($ActionIds | Where-Object { $_ })
     $media = Get-ZtMediaInfo $Path
     $xml = New-ZtAnswerFile -Setup $Setup -Media $media
     $null = [xml]$xml # Bricht ab, bevor eine kaputte Datei auf dem Medium landet.
@@ -388,7 +389,6 @@ function Get-ZtOscdimg {
     if (Test-ZtOscdimg $tool) { return $tool }
     Write-Zt (Get-ZtText 'iso.toolLoad')
     try {
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Invoke-WebRequest -Uri $script:ZtOscdimgUrl -OutFile $tool -UseBasicParsing -ErrorAction Stop
     }
     catch { throw (Get-ZtText 'iso.toolFailed' $_.Exception.Message) }
@@ -485,8 +485,8 @@ function New-ZtIso {
     $size = (Get-Item -LiteralPath $Source -ErrorAction Stop).Length
     $work = Join-Path $script:ZtDataDir "iso_$($script:ZtRunId)"
     foreach ($folder in $script:ZtDataDir, (Split-Path $Output -Parent)) {
-        $free = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($folder))).AvailableFreeSpace
-        if ($free -lt 2.2 * $size) { throw (Get-ZtText 'iso.noSpace' ([IO.Path]::GetPathRoot($folder)) ([math]::Ceiling(2.2 * $size / 1GB))) }
+        $free = Get-ZtFreeSpace $folder
+        if ($null -ne $free -and $free -lt 2.2 * $size) { throw (Get-ZtText 'iso.noSpace' ([IO.Path]::GetPathRoot($folder)) ([math]::Ceiling(2.2 * $size / 1GB))) }
     }
     $tool = Get-ZtOscdimg
 

@@ -27,7 +27,6 @@ function Start-ZtUpdateCheck {
         param($uri)
         $ErrorActionPreference = 'Stop'
         $ProgressPreference = 'SilentlyContinue'
-        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         [string](Invoke-RestMethod -Uri $uri -UseBasicParsing -TimeoutSec 20).tag_name
     }.ToString()).AddArgument($script:ZtReleaseApi)
     return @{ Ps = $ps; Async = $ps.BeginInvoke() }

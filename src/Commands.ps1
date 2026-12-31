@@ -18,8 +18,22 @@ function Test-ZtCommandSyntax {
 
 function Stop-ZtProcessTree {
     param($Process)
-    if ($env:OS -eq 'Windows_NT') { $null = & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $Process.Id 2>$null }
+    # Ist schon alles beendet, meldet taskkill einen Fehler, der in PowerShell 5.1 sonst abbricht.
+    if ($env:OS -eq 'Windows_NT') { try { $null = & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $Process.Id 2>&1 } catch { Write-Zt $_.Exception.Message } }
     if (-not $Process.HasExited) { $Process.Kill() }
+}
+
+# Schreibt ins Protokoll, was inzwischen angekommen ist, ohne auf mehr zu warten.
+function Read-ZtOutput {
+    param([hashtable[]]$Streams)
+    foreach ($stream in $Streams) {
+        for ($i = 0; $i -lt 1000 -and $stream.Next -and $stream.Next.IsCompleted; $i++) {
+            $line = $stream.Next.Result
+            if ($null -eq $line) { $stream.Next = $null; break }
+            if ($line.Trim()) { Write-Zt "    $line" -Level $stream.Level }
+            $stream.Next = $stream.Reader.ReadLineAsync()
+        }
+    }
 }
 
 # Eigener PowerShell-Prozess: Ein "exit" oder Absturz in den Befehlen beendet so nicht ZeroTouchWin.
@@ -28,7 +42,11 @@ function Invoke-ZtCommands {
     param([string]$Text, [double]$TimeoutMinutes = 60)
     $file = Join-Path $script:ZtDataDir "commands_$($script:ZtRunId).ps1"
     [IO.File]::WriteAllText($file, $Text, (New-Object Text.UTF8Encoding $true))
+    $lock = $null
     try {
+        # Offen halten: Die Datei läuft als Administrator und darf bis dahin nicht ausgetauscht werden.
+        $lock = [IO.File]::Open($file, 'Open', 'Read', 'Read')
+        if ((New-Object IO.StreamReader $lock).ReadToEnd() -cne $Text) { throw (Get-ZtText 'commands.changed') }
         $path = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($file)
         $inner = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; `$ProgressPreference = 'SilentlyContinue'; try { & '$path'; exit `$LASTEXITCODE } catch { [Console]::Error.WriteLine(`$_); exit 1 }"
         $info = New-Object Diagnostics.ProcessStartInfo
@@ -46,26 +64,30 @@ function Invoke-ZtCommands {
         $process = [Diagnostics.Process]::Start($info)
         # Wer auf eine Eingabe wartet, bekommt sofort das Ende statt ewig zu hängen.
         $process.StandardInput.Close()
-        $output = $process.StandardOutput.ReadToEndAsync()
-        $problems = $process.StandardError.ReadToEndAsync()
+        $streams = @{ Reader = $process.StandardOutput; Level = 'info' }, @{ Reader = $process.StandardError; Level = 'warn' }
+        foreach ($stream in $streams) { $stream.Next = $stream.Reader.ReadLineAsync() }
 
         $stopped = ''
         $watch = [Diagnostics.Stopwatch]::StartNew()
-        while (-not $process.WaitForExit(500)) {
+        while (-not $process.WaitForExit(200)) {
+            Read-ZtOutput $streams
             if ($script:ZtSync -and $script:ZtSync.Cancel) { $stopped = Get-ZtText 'commands.cancelled' }
             elseif ($watch.Elapsed.TotalMinutes -ge $TimeoutMinutes) { $stopped = Get-ZtText 'commands.timeout' $TimeoutMinutes }
             if ($stopped) { Stop-ZtProcessTree $process; break }
         }
-
-        foreach ($stream in @($output, 'info'), @($problems, 'warn')) {
-            # Ein von den Befehlen gestartetes Programm kann die Ausgabe offen halten, darauf wird nicht gewartet.
-            if (-not $stream[0].Wait(5000)) { continue }
-            foreach ($line in Get-ZtCommandLines $stream[0].Result) { Write-Zt "    $line" -Level $stream[1] }
+        # Ein von den Befehlen gestartetes Programm kann die Ausgabe offen halten, darauf wird nicht lange gewartet.
+        $watch.Restart()
+        while (@($streams | Where-Object { $_.Next }).Count -and $watch.Elapsed.TotalSeconds -lt 5) {
+            Read-ZtOutput $streams
+            Start-Sleep -Milliseconds 50
         }
         if ($stopped) { throw $stopped }
         if ($process.ExitCode -ne 0) { throw (Get-ZtText 'commands.failed' $process.ExitCode) }
     }
-    finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
+    finally {
+        if ($lock) { $lock.Dispose() }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # --- Eingabefenster -----------------------------------------------------------
@@ -89,12 +111,11 @@ function Initialize-ZtCommandsWindow {
     $cmd.HintText.Text = "$(Get-ZtText 'commands.hint')`n$Hint"
     $cmd.CommandBox.Text = $Text
     $cmd.LoadButton.Add_Click({
-        $dialog = New-Object Microsoft.Win32.OpenFileDialog
-        $dialog.Filter = "$(Get-ZtText 'commands.file') (*.ps1)|*.ps1"
-        if (-not $dialog.ShowDialog($script:ZtCmd.Window)) { return }
+        $file = Read-ZtFilePath -Owner $script:ZtCmd.Window -Label (Get-ZtText 'commands.file') -Extension ps1
+        if (-not $file) { return }
         try {
-            if ((Get-Item -LiteralPath $dialog.FileName -ErrorAction Stop).Length -gt 1MB) { throw (Get-ZtText 'commands.tooBig') }
-            $script:ZtCmd.CommandBox.Text = [IO.File]::ReadAllText($dialog.FileName)
+            if ((Get-Item -LiteralPath $file -ErrorAction Stop).Length -gt 1MB) { throw (Get-ZtText 'commands.tooBig') }
+            $script:ZtCmd.CommandBox.Text = [IO.File]::ReadAllText($file)
             $script:ZtCmd.ErrorText.Text = ''
         }
         catch { $script:ZtCmd.ErrorText.Text = $_.Exception.Message }

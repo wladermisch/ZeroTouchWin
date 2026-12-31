@@ -686,5 +686,8 @@
   "office.language": "Office language",
   "office.languageSystem": "Same as Windows ({0})",
   "office.languageTarget": "Same as Windows on each PC",
-  "tip.officeLanguage": "Microsoft Office is installed in this language, if you select it."
+  "tip.officeLanguage": "Microsoft Office is installed in this language, if you select it.",
+  "office.failed": "The Office installation did not finish. The window may have been closed, or Microsoft reported an error.",
+  "commands.changed": "The command file was changed and therefore not run.",
+  "first.commandsFailed": "Your custom commands failed. Report: {0}"
 }
