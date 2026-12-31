@@ -1,0 +1,19 @@
+name: konto-probe
+on: push
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - shell: powershell
+        run: |
+          function State($name, $label) {
+              $u = [ADSI]"WinNT://$env:COMPUTERNAME/$name,user"
+              $age = try { $u.PasswordAge.Value } catch { '?' }
+              "PROBE $label : PasswordExpired=$($u.PasswordExpired.Value) PasswordAge=$age Flags=$($u.UserFlags.Value)"
+              net user $name | Select-String 'Password'
+          }
+          $null = New-LocalUser -Name ztprobe -NoPassword
+          State ztprobe 'neu'
+          net user ztprobe /logonpasswordchg:no; State ztprobe 'chg-no'
+          net accounts /maxpwage:unlimited; State ztprobe 'maxpwage'
+          net user ztprobe /logonpasswordchg:yes; State ztprobe 'chg-yes'
